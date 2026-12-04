@@ -54,6 +54,8 @@ Item {
 
     // Emitted when an icon was dragged to a new place, after the model has moved.
     signal moved()
+    // Sideways swipe over the tiles: the dock scrolls, the wheel handler below would swallow it.
+    signal sideScroll(real dx)
     // Emitted after a pin or unpin; `id` is the launcher entry that changed.
     signal pinChanged(string id, bool pinned)
 
@@ -141,7 +143,8 @@ Item {
         onWheel: event => {
             // Sideways swipes (trackpad) belong to the dock's own scrolling; only vertical wheel cycles apps.
             if (Math.abs(event.angleDelta.x) > Math.abs(event.angleDelta.y) || (event.angleDelta.y === 0 && event.pixelDelta.x !== 0)) {
-                event.accepted = false;
+                const dx = event.pixelDelta.x !== 0 ? event.pixelDelta.x : event.angleDelta.x;
+                apps.sideScroll(event.pixelDelta.x !== 0 ? dx * 4 : dx);
                 return;
             }
             apps.wheelAccum += event.angleDelta.y;
@@ -884,7 +887,7 @@ Item {
                     onTapped: (eventPoint, button) => {
                         if (apps.menuOpen || Date.now() - apps.menuClosedAt < 400)
                             return;
-                        if (button === Qt.MiddleButton || (Qt.application.keyboardModifiers & Qt.ShiftModifier))
+                        if (button === Qt.MiddleButton || (eventPoint.modifiers & Qt.ShiftModifier))
                             apps.tasks.requestNewInstance(apps.tasks.makeModelIndex(app.index));
                         else
                             apps.activateTask(app.index, app.model);

@@ -14,7 +14,12 @@ QQC2.ToolTip {
     leftPadding: 9
     rightPadding: 9
     contentItem: Text { text: tp.text; color: Theme.ink; font.pixelSize: Theme.fsCaption; font.weight: Font.Medium }
-    background: Rectangle { radius: 7; color: Theme.raise; border.width: 1; border.color: Theme.wellRim }
+    background: Rectangle {
+        radius: Theme.breeze ? 3 : 7
+        color: Theme.raise
+        border.width: 1
+        border.color: Theme.wellRim
+    }
     enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.fast } }
     exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Theme.fast } }
 }

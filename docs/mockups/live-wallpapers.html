@@ -1,0 +1,1201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live Wallpaper Gallery</title>
+<style>
+/* Live wallpaper picker for Dockyard Settings, drawn with the Breeze tokens used in settings-breeze.html.
+   Every preview is a real canvas renderer; nothing here is a video or an image. */
+:root {
+  --win: #eff0f1; --view: #fcfcfc; --btn: #e3e5e7; --btn-hover: #e9eaec; --title: #dfe1e3;
+  --ink: #232627; --ink2: #5c6366; --ink3: #7f8c8d; --line: #bcc0c4; --line-soft: #d6d9db;
+  --accent: #3daee9; --accent-ink: #1d7fb5; --accent-soft: rgba(61,174,233,.16); --on-accent: #fff;
+  --track: #c9cdd0; --ok: #27ae60; --warn: #f67400; --bad: #da4453;
+  --shadow: 0 8px 30px rgba(0,0,0,.28), 0 0 0 1px rgba(0,0,0,.18);
+  --stage: #4a5a6a;
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --win: #31363b; --view: #232629; --btn: #3b4045; --btn-hover: #444a50; --title: #2a2e32;
+  --ink: #eff0f1; --ink2: #bdc3c7; --ink3: #7f8c8d; --line: #4d4d4d; --line-soft: #3a3f44;
+  --accent-ink: #5cc0f2; --accent-soft: rgba(61,174,233,.22); --track: #4a5057;
+  --shadow: 0 8px 30px rgba(0,0,0,.55), 0 0 0 1px rgba(0,0,0,.5);
+  --stage: #1b1e20;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  font: 14px/1.4 "Noto Sans", "Segoe UI", system-ui, sans-serif;
+  background: radial-gradient(1200px 700px at 20% 10%, color-mix(in srgb, var(--stage) 80%, #fff 8%), var(--stage));
+  color: var(--ink); display: grid; place-items: center; padding: 24px 16px;
+}
+svg.i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+.window {
+  width: min(1380px, 100%); height: min(860px, calc(100vh - 48px)); min-height: 600px;
+  background: var(--win); border-radius: 8px; box-shadow: var(--shadow); overflow: hidden;
+  display: flex; flex-direction: column;
+}
+.titlebar { height: 36px; background: var(--title); display: flex; align-items: center; padding: 0 0 0 12px; gap: 8px; border-bottom: 1px solid var(--line-soft); font-size: 13px; flex: none; }
+.titlebar .name { flex: 1; text-align: center; margin-left: 60px; }
+.wbtn { width: 36px; height: 36px; display: grid; place-items: center; color: var(--ink2); border: 0; background: none; cursor: pointer; }
+.wbtn:hover { background: var(--btn-hover); }
+.wbtn.close:hover { background: var(--bad); color: #fff; }
+.wbtn svg { width: 14px; height: 14px; }
+.themebtn { height: 26px; padding: 0 10px; border: 1px solid var(--line); background: var(--btn); color: var(--ink); border-radius: 4px; cursor: pointer; font: inherit; font-size: 12px; display: inline-flex; align-items: center; gap: 6px; }
+.themebtn:hover { background: var(--btn-hover); }
+.body { flex: 1; min-height: 0; display: flex; }
+
+/* sidebar */
+.side { width: 220px; flex: none; border-right: 1px solid var(--line-soft); display: flex; flex-direction: column; }
+.brand { display: flex; align-items: center; gap: 10px; padding: 12px 14px 8px; }
+.logo { width: 34px; height: 34px; border-radius: 8px; background: linear-gradient(#4b5058, #2c3036); display: grid; place-items: center; box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); }
+.logo svg { width: 20px; height: 20px; color: var(--accent); }
+.brand b { display: block; font-size: 15px; font-weight: 600; line-height: 1.1; }
+.brand small { color: var(--ink2); font-size: 11px; }
+.nav { flex: 1; overflow: auto; padding: 0 6px 8px; }
+.nav h6 { margin: 12px 10px 4px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--ink2); }
+.nav button { width: 100%; display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px; border: 0; border-radius: 4px; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.nav button:hover { background: var(--accent-soft); }
+.nav button.on { background: var(--accent); color: var(--on-accent); }
+.nav button svg { color: var(--ink2); }
+.nav button.on svg { color: var(--on-accent); }
+.nav button.sub { padding-left: 38px; height: 30px; font-size: 13px; }
+
+/* gallery */
+.main { flex: 1; min-width: 0; display: flex; }
+.scroll { flex: 1; min-width: 0; overflow: auto; padding: 18px 24px 28px; }
+.crumb { font-size: 12px; color: var(--ink2); margin-bottom: 2px; }
+.crumb b { color: var(--accent-ink); font-weight: 500; }
+h1 { font-size: 22px; font-weight: 600; margin: 0 0 4px; }
+.sub { color: var(--ink2); margin: 0 0 14px; max-width: 64ch; }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 14px; }
+.toolbar .grow { flex: 1; }
+.inline { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
+.inline small { color: var(--ink2); font-size: 12px; }
+
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+.wp {
+  position: relative; border-radius: 8px; overflow: hidden; background: #000; cursor: pointer;
+  border: 1px solid var(--line-soft); outline: 0; aspect-ratio: 16 / 10;
+  transition: box-shadow .15s, transform .15s;
+}
+.wp canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.wp:hover { box-shadow: 0 6px 18px rgba(0,0,0,.25); }
+.wp.on { box-shadow: 0 0 0 2px var(--win), 0 0 0 4px var(--accent); }
+.wp:focus-visible { box-shadow: 0 0 0 2px var(--win), 0 0 0 4px var(--accent); }
+.wp .meta {
+  position: absolute; left: 0; right: 0; bottom: 0; padding: 22px 12px 9px; color: #fff;
+  background: linear-gradient(transparent, rgba(0,0,0,.62)); display: flex; align-items: flex-end; gap: 8px; pointer-events: none;
+}
+.wp .meta b { font-weight: 600; font-size: 13px; flex: 1; text-shadow: 0 1px 2px rgba(0,0,0,.5); }
+.wp .meta span { font-size: 11px; opacity: .85; }
+.wp .badges { position: absolute; left: 8px; top: 8px; display: flex; gap: 6px; pointer-events: none; }
+.badge { font-size: 11px; line-height: 18px; padding: 0 7px; border-radius: 9px; background: rgba(0,0,0,.5); color: #fff; backdrop-filter: blur(6px); }
+.badge.live::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #4cd964; margin-right: 5px; vertical-align: 1px; }
+.wp .expand {
+  position: absolute; right: 8px; top: 8px; width: 28px; height: 28px; border-radius: 6px; border: 0; cursor: pointer;
+  background: rgba(0,0,0,.45); color: #fff; display: grid; place-items: center; opacity: 0; transition: opacity .15s; backdrop-filter: blur(6px);
+}
+.wp:hover .expand, .wp:focus-within .expand, .wp.on .expand { opacity: 1; }
+.wp .expand:hover { background: rgba(0,0,0,.7); }
+.wp .expand svg { width: 15px; height: 15px; }
+.wp.hidden { display: none; }
+
+/* settings panel */
+.panel { width: 330px; flex: none; border-left: 1px solid var(--line-soft); overflow: auto; padding: 18px 18px 24px; }
+.panel h2 { font-size: 17px; font-weight: 600; margin: 0 0 2px; }
+.panel .desc { color: var(--ink2); font-size: 13px; margin: 0 0 10px; }
+.tags { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+.tag { font-size: 11px; line-height: 20px; padding: 0 8px; border-radius: 10px; background: var(--accent-soft); color: var(--accent-ink); }
+.group { margin-bottom: 16px; }
+.group > h3 { font-size: 13px; font-weight: 600; margin: 0 0 6px; }
+.card { background: var(--view); border: 1px solid var(--line-soft); border-radius: 6px; }
+.row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-top: 1px solid var(--line-soft); }
+.row:first-child { border-top: 0; }
+.row .t { flex: 1; min-width: 0; }
+.row .t b { font-weight: 400; display: block; }
+.row .t span { color: var(--ink2); font-size: 12px; display: block; }
+.slider { padding: 10px 12px; border-top: 1px solid var(--line-soft); }
+.slider:first-child { border-top: 0; }
+.slider .lbl { display: flex; justify-content: space-between; margin-bottom: 2px; }
+.slider .lbl output { color: var(--ink2); font-variant-numeric: tabular-nums; }
+
+.btn { height: 30px; padding: 0 14px; border: 1px solid var(--line); border-radius: 4px; background: var(--btn); color: var(--ink); font: inherit; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.btn:hover { background: var(--btn-hover); border-color: var(--accent); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn.primary:hover { filter: brightness(1.06); }
+.btn.sm { height: 26px; padding: 0 10px; font-size: 13px; }
+.btn[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }
+.btn:focus-visible, .nav button:focus-visible, .seg button:focus-visible, .sw-c:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.actions .wide { grid-column: 1 / -1; }
+
+.sw { position: relative; width: 40px; height: 22px; flex: none; }
+.sw input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; z-index: 1; }
+.sw i { position: absolute; inset: 0; border-radius: 11px; background: var(--track); border: 1px solid var(--line); transition: background .12s; }
+.sw i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--view); border: 1px solid var(--line); transition: transform .12s; }
+.sw input:checked + i { background: var(--accent); border-color: var(--accent); }
+.sw input:checked + i::after { transform: translateX(18px); border-color: #fff; background: #fff; }
+.sw input:focus-visible + i { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 22px; background: none; margin: 0; cursor: pointer; --v: 50%; }
+input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--accent) var(--v), var(--track) var(--v)); }
+input[type=range]::-moz-range-track { height: 4px; border-radius: 2px; background: var(--track); }
+input[type=range]::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--accent); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; margin-top: -6px; background: var(--btn); border: 1px solid var(--line); box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+input[type=range]:hover::-webkit-slider-thumb { border-color: var(--accent); }
+input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--btn); border: 1px solid var(--line); }
+input[type=range]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+.seg button { height: 28px; padding: 0 11px; border: 0; border-right: 1px solid var(--line); background: var(--btn); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
+.seg button:last-child { border-right: 0; }
+.seg button:hover { background: var(--btn-hover); }
+.seg button.on { background: var(--accent); color: var(--on-accent); }
+
+.swatches { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding: 12px; }
+.sw-c { width: 28px; height: 28px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; padding: 0; position: relative; box-shadow: inset 0 0 0 1px rgba(0,0,0,.15); }
+.sw-c.on { border-color: var(--ink); }
+.sw-c.on::after { content: ""; position: absolute; inset: 0; margin: auto; width: 9px; height: 5px; border-left: 2px solid #fff; border-bottom: 2px solid #fff; transform: translateY(-1px) rotate(-45deg); filter: drop-shadow(0 0 1px rgba(0,0,0,.6)); }
+.picker { position: relative; width: 28px; height: 28px; border-radius: 50%; overflow: hidden; border: 1px dashed var(--line); display: grid; place-items: center; color: var(--ink2); }
+.picker input { position: absolute; inset: -6px; opacity: 0; cursor: pointer; }
+.picker svg { width: 14px; height: 14px; }
+
+.load { display: flex; gap: 3px; }
+.load i { width: 6px; height: 14px; border-radius: 2px; background: var(--track); }
+.load.l1 i:nth-child(1), .load.l2 i:nth-child(-n+2), .load.l3 i { background: var(--ok); }
+.load.l2 i:nth-child(-n+2) { background: var(--warn); }
+.load.l3 i { background: var(--bad); }
+.mono { font-variant-numeric: tabular-nums; }
+
+/* fullscreen preview */
+.fs { position: fixed; inset: 0; background: #000; z-index: 50; display: none; }
+.fs.open { display: block; }
+.fs canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.fs .hud { position: absolute; left: 20px; top: 18px; right: 20px; display: flex; align-items: center; gap: 10px; color: #fff; transition: opacity .3s; }
+.fs.idle .hud, .fs.idle .nav-arrow { opacity: 0; }
+.fs.idle { cursor: none; }
+.fs .hud .pill { background: rgba(20,22,26,.55); backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,.12); border-radius: 18px; height: 34px; padding: 0 14px; display: inline-flex; align-items: center; gap: 10px; font-size: 13px; }
+.fs .hud .pill small { opacity: .7; }
+.fs .hud .grow { flex: 1; }
+.fs .hud button { color: #fff; cursor: pointer; font: inherit; }
+.fs .iconbtn { width: 34px; padding: 0; justify-content: center; }
+.fs .nav-arrow { position: absolute; top: 50%; transform: translateY(-50%); width: 40px; height: 56px; border-radius: 10px; border: 1px solid rgba(255,255,255,.12); background: rgba(20,22,26,.45); backdrop-filter: blur(12px); color: #fff; cursor: pointer; display: grid; place-items: center; transition: opacity .3s; }
+.fs .nav-arrow.l { left: 16px; } .fs .nav-arrow.r { right: 16px; }
+.fs .dock {
+  position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); height: 62px; padding: 8px 12px; display: flex; gap: 10px; align-items: center;
+  border-radius: 20px; background: rgba(30,32,38,.35); backdrop-filter: blur(24px) saturate(1.4); border: 1px solid rgba(255,255,255,.16);
+  box-shadow: 0 10px 30px rgba(0,0,0,.35);
+}
+.fs .dock i { width: 44px; height: 44px; border-radius: 12px; display: block; box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); }
+.fs .dock hr { width: 1px; height: 36px; border: 0; background: rgba(255,255,255,.2); margin: 0 2px; }
+
+.toast { position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 20px); opacity: 0; background: #232627; color: #fff; padding: 10px 16px; border-radius: 6px; font-size: 13px; transition: opacity .2s, transform .2s; z-index: 80; box-shadow: 0 6px 20px rgba(0,0,0,.35); pointer-events: none; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
+@media (max-width: 1180px) { .side { display: none; } }
+@media (max-width: 900px) {
+  body { padding: 0; display: block; }
+  .window { height: auto; min-height: 100vh; border-radius: 0; }
+  .titlebar .name { margin-left: 0; text-align: left; }
+  .main { flex-direction: column; }
+  .scroll { overflow: visible; padding: 16px; }
+  .panel { width: auto; border-left: 0; border-top: 1px solid var(--line-soft); overflow: visible; padding: 16px; }
+  .gallery { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+  .fs .dock i { width: 30px; height: 30px; border-radius: 9px; }
+  .fs .dock { height: 46px; gap: 7px; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M15 4h5v5M9 20H4v-5M20 4l-6 6M4 20l6-6"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-min" viewBox="0 0 24 24"><path d="M6 12h12"/></symbol>
+  <symbol id="i-max" viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></symbol>
+  <symbol id="i-dock" viewBox="0 0 24 24"><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 17h.01M12 17h.01M17 17h.01"/></symbol>
+  <symbol id="i-img" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 16l5-5 4 4 3-3 6 6"/></symbol>
+  <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 0 0 18c1 0 1.5-.8 1.5-1.5 0-1.2-1-1.5-1-2.5S13 15.5 14 15.5h2a5 5 0 0 0 5-5C21 6.4 17 3 12 3z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7" r="1"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></symbol>
+</svg>
+
+<div class="window" role="application" aria-label="Dockyard Settings">
+  <div class="titlebar">
+    <span class="name">Live Wallpaper — Dockyard Settings</span>
+    <button class="themebtn" id="themeBtn" type="button"><svg class="i"><use href="#i-moon"/></svg><span>Dark</span></button>
+    <button class="wbtn" type="button" aria-label="Minimize"><svg class="i"><use href="#i-min"/></svg></button>
+    <button class="wbtn" type="button" aria-label="Maximize"><svg class="i"><use href="#i-max"/></svg></button>
+    <button class="wbtn close" type="button" aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button>
+  </div>
+  <div class="body">
+    <aside class="side">
+      <div class="brand">
+        <div class="logo"><svg class="i"><use href="#i-dock"/></svg></div>
+        <div><b>Dockyard</b><small>Settings</small></div>
+      </div>
+      <nav class="nav" aria-label="Sections">
+        <h6>Look</h6>
+        <button type="button"><svg class="i"><use href="#i-palette"/></svg>Appearance</button>
+        <button type="button"><svg class="i"><use href="#i-img"/></svg>Wallpaper</button>
+        <button type="button" class="sub">Pictures</button>
+        <button type="button" class="sub on" aria-current="page">Live</button>
+        <button type="button"><svg class="i"><use href="#i-dock"/></svg>Dock</button>
+        <h6>System</h6>
+        <button type="button"><svg class="i"><use href="#i-bell"/></svg>Notifications</button>
+      </nav>
+    </aside>
+
+    <div class="main">
+      <section class="scroll">
+        <div class="crumb">Wallpaper › <b>Live</b></div>
+        <h1>Live wallpaper</h1>
+        <p class="sub">Animated backgrounds drawn on the GPU. Pick one to change its settings, or open a full-screen preview with the dock on top.</p>
+
+        <div class="toolbar">
+          <div class="seg" role="group" aria-label="Filter" id="filter">
+            <button type="button" class="on" data-f="all">All</button>
+            <button type="button" data-f="calm">Calm</button>
+            <button type="button" data-f="lively">Lively</button>
+            <button type="button" data-f="interactive">Reacts to pointer</button>
+          </div>
+          <span class="grow"></span>
+          <label class="inline">
+            <span class="sw"><input type="checkbox" id="reduced"><i></i></span>
+            <span>Reduce motion <small id="reducedNote">follows system</small></span>
+          </label>
+          <button type="button" class="btn sm" id="fsApp" aria-pressed="false" title="Pretend a game or video is full screen">Simulate full-screen app</button>
+        </div>
+
+        <div class="gallery" id="gallery"></div>
+      </section>
+
+      <aside class="panel" id="panel" aria-label="Wallpaper settings">
+        <h2 id="pName">—</h2>
+        <p class="desc" id="pDesc"></p>
+        <div class="tags" id="pTags"></div>
+
+        <div class="group">
+          <h3>Motion</h3>
+          <div class="card">
+            <div class="slider">
+              <div class="lbl"><label for="speed">Speed</label><output id="speedOut">1.0×</output></div>
+              <input type="range" id="speed" min="10" max="300" step="5" value="100">
+            </div>
+            <div class="slider">
+              <div class="lbl"><label for="density" id="densityLbl">Density</label><output id="densityOut">50%</output></div>
+              <input type="range" id="density" min="0" max="100" step="1" value="50">
+            </div>
+          </div>
+        </div>
+
+        <div class="group">
+          <h3>Accent color</h3>
+          <div class="card"><div class="swatches" id="swatches"></div></div>
+        </div>
+
+        <div class="group">
+          <h3>Performance</h3>
+          <div class="card">
+            <div class="row">
+              <div class="t"><b>Frame rate limit</b><span>Lower limits save battery</span></div>
+            </div>
+            <div class="row" style="border-top:0;padding-top:0">
+              <div class="seg" role="group" aria-label="Frame rate limit" id="fpsSeg">
+                <button type="button" data-v="24">24</button>
+                <button type="button" data-v="30">30</button>
+                <button type="button" data-v="60">60</button>
+                <button type="button" data-v="0">No limit</button>
+              </div>
+            </div>
+            <div class="row">
+              <div class="t"><b>Pause behind full-screen apps</b><span>Freezes on the last frame while a game or video covers the desktop</span></div>
+              <span class="sw"><input type="checkbox" id="pauseFs" aria-label="Pause behind full-screen apps"><i></i></span>
+            </div>
+            <div class="row">
+              <div class="t"><b>Estimated load</b><span><span class="mono" id="liveFps">—</span></span></div>
+              <span class="load" id="load" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span id="loadTxt" style="font-size:12px;color:var(--ink2);min-width:52px;text-align:right">Low</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button type="button" class="btn primary wide" id="applyBtn">Set as wallpaper</button>
+          <button type="button" class="btn" id="fsBtn"><svg class="i"><use href="#i-expand"/></svg>Full screen</button>
+          <button type="button" class="btn" id="resetBtn">Reset</button>
+        </div>
+      </aside>
+    </div>
+  </div>
+</div>
+
+<div class="fs" id="fs" role="dialog" aria-modal="true" aria-label="Full-screen preview">
+  <canvas id="fsCanvas"></canvas>
+  <div class="hud">
+    <span class="pill"><b id="fsName">—</b><small id="fsFps">— fps</small></span>
+    <span class="pill" id="fsState" hidden></span>
+    <span class="grow"></span>
+    <span class="pill"><small>Esc to close · ← → to switch</small></span>
+    <button type="button" class="pill iconbtn" id="fsPause" aria-label="Pause"><svg class="i"><use href="#i-pause"/></svg></button>
+    <button type="button" class="pill iconbtn" id="fsClose" aria-label="Close preview"><svg class="i"><use href="#i-close"/></svg></button>
+  </div>
+  <button type="button" class="nav-arrow l" id="fsPrev" aria-label="Previous wallpaper"><svg class="i"><use href="#i-left"/></svg></button>
+  <button type="button" class="nav-arrow r" id="fsNext" aria-label="Next wallpaper"><svg class="i"><use href="#i-right"/></svg></button>
+  <div class="dock" aria-hidden="true">
+    <i style="background:linear-gradient(#5aa9ff,#2a6fdb)"></i><i style="background:linear-gradient(#ffb15a,#f0662a)"></i>
+    <i style="background:linear-gradient(#6fe39a,#21a35a)"></i><i style="background:linear-gradient(#c79bff,#7a4ae0)"></i>
+    <i style="background:linear-gradient(#f0f0f0,#bdbdbd)"></i><hr><i style="background:linear-gradient(#ff7a8a,#d6334f)"></i>
+    <i style="background:linear-gradient(#4b5058,#2c3036)"></i>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+"use strict";
+/* ======================= math helpers ======================= */
+const TAU = Math.PI * 2;
+const rand = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a);
+const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+const mix = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+const WHITE = [255, 255, 255], BLACK = [0, 0, 0];
+const lighten = (c, k) => mix(c, WHITE, k);
+const darken = (c, k) => mix(c, BLACK, k);
+const rgba = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
+function hexRgb(h) { const n = parseInt(h.replace('#', ''), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+function rgbHsl([r, g, b]) {
+  r /= 255; g /= 255; b /= 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
+  if (mx === mn) return [0, 0, l];
+  const d = mx - mn, s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn);
+  let h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, s, l];
+}
+function hslRgb([h, s, l]) {
+  h = ((h % 360) + 360) % 360 / 360;
+  if (!s) return [l * 255, l * 255, l * 255];
+  const q = l < .5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
+  const f = t => { t = (t + 1) % 1; return 255 * (t < 1 / 6 ? p + (q - p) * 6 * t : t < .5 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p); };
+  return [f(h + 1 / 3), f(h), f(h - 1 / 3)];
+}
+const rot = (c, deg) => { const h = rgbHsl(c); h[0] += deg; return hslRgb(h); };
+const areaK = (w, h) => clamp(w * h / (1280 * 720), .3, 1.6);
+const unit = (w, h) => Math.max(.35, Math.min(w, h) / 720);
+
+/* improved Perlin noise, 3D */
+const P = new Uint8Array(512);
+(() => { const p = [...Array(256).keys()]; for (let i = 255; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [p[i], p[j]] = [p[j], p[i]]; } for (let i = 0; i < 512; i++) P[i] = p[i & 255]; })();
+const fade = t => t * t * t * (t * (t * 6 - 15) + 10);
+function grad(h, x, y, z) { h &= 15; const u = h < 8 ? x : y, v = h < 4 ? y : (h === 12 || h === 14 ? x : z); return ((h & 1) ? -u : u) + ((h & 2) ? -v : v); }
+function perlin(x, y, z) {
+  const fx = Math.floor(x), fy = Math.floor(y), fz = Math.floor(z);
+  const X = fx & 255, Y = fy & 255, Z = fz & 255;
+  x -= fx; y -= fy; z -= fz;
+  const u = fade(x), v = fade(y), w = fade(z);
+  const A = P[X] + Y, AA = P[A] + Z, AB = P[A + 1] + Z, B = P[X + 1] + Y, BA = P[B] + Z, BB = P[B + 1] + Z;
+  return lerp(lerp(lerp(grad(P[AA], x, y, z), grad(P[BA], x - 1, y, z), u), lerp(grad(P[AB], x, y - 1, z), grad(P[BB], x - 1, y - 1, z), u), v),
+              lerp(lerp(grad(P[AA + 1], x, y, z - 1), grad(P[BA + 1], x - 1, y, z - 1), u), lerp(grad(P[AB + 1], x, y - 1, z - 1), grad(P[BB + 1], x - 1, y - 1, z - 1), u), v), w);
+}
+function sprite(size, fn) { const c = document.createElement('canvas'); c.width = c.height = size; fn(c.getContext('2d'), size); return c; }
+function glowSprite(c, core = .25) {
+  return sprite(64, (g, s) => {
+    const r = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+    r.addColorStop(0, rgba(lighten(c, .7), 1)); r.addColorStop(core, rgba(c, .6)); r.addColorStop(1, rgba(c, 0));
+    g.fillStyle = r; g.fillRect(0, 0, s, s);
+  });
+}
+function vgrad(ctx, y0, y1, stops) { const g = ctx.createLinearGradient(0, y0, 0, y1); stops.forEach(([o, c]) => g.addColorStop(o, c)); return g; }
+
+/* ======================= scenes ======================= */
+const SCENES = [];
+const scene = d => SCENES.push(d);
+
+scene({
+  id: 'aurora', name: 'Aurora ribbons', desc: 'Curtains of polar light sway over a dark ridge and a field of stars.',
+  tags: ['calm'], accent: '#3ddc97', cost: 2, density: 55, still: 8, densityLabel: 'Curtains',
+  create() {
+    let stars = [], ridge = [], strips = [], key = '';
+    const strip = c => { const s = document.createElement('canvas'); s.width = 1; s.height = 128; const g = s.getContext('2d');
+      const gr = g.createLinearGradient(0, 0, 0, 128);
+      gr.addColorStop(0, rgba(rot(c, 60), 0)); gr.addColorStop(.45, rgba(rot(c, 40), .12)); gr.addColorStop(.82, rgba(c, .55));
+      gr.addColorStop(.94, rgba(lighten(c, .45), .95)); gr.addColorStop(1, rgba(c, 0));
+      g.fillStyle = gr; g.fillRect(0, 0, 1, 128); return s; };
+    return {
+      init(w, h, p) {
+        stars = Array.from({ length: 140 }, () => ({ x: rand(), y: rand(.75), r: rand(.4, 1.6), ph: rand(TAU) }));
+        ridge = []; let y = .84;
+        for (let i = 0; i <= 48; i++) { y += rand(-.025, .025); y = clamp(y, .76, .92); ridge.push(y); }
+        key = '';
+      },
+      draw(ctx, w, h, t, dt, p) {
+        if (key !== p.hex) { key = p.hex; strips = [p.accent, rot(p.accent, 55), rot(p.accent, -80)].map(strip); }
+        ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+        ctx.fillStyle = vgrad(ctx, 0, h, [[0, '#02040b'], [.6, '#06142a'], [1, '#0a1f2e']]); ctx.fillRect(0, 0, w, h);
+        const u = unit(w, h);
+        ctx.fillStyle = '#fff';
+        for (const s of stars) { ctx.globalAlpha = .35 + .35 * Math.sin(t * 1.3 + s.ph); const r = s.r * u * 1.4; ctx.fillRect(s.x * w, s.y * h, r, r); }
+        ctx.globalCompositeOperation = 'lighter';
+        const n = 2 + Math.round(p.density * 2), step = Math.max(2, w / 260);
+        for (let r = 0; r < n; r++) {
+          const spr = strips[r % 3], base = h * (.34 + r * .06);
+          for (let x = -step; x < w + step; x += step) {
+            const nx = x / w;
+            const y = base + perlin(nx * 1.8 + r * 3.1, r * 7.3, t * .1) * h * .38;
+            const ht = h * (.16 + .34 * (perlin(nx * 4 + r, r + 2.5, t * .22) * .5 + .5));
+            const a = clamp(perlin(nx * 8 - t * .3, r + 11, t * .18) * 1.1 + .5);
+            ctx.globalAlpha = a * (.5 + p.density * .35);
+            ctx.drawImage(spr, x, y - ht, step + 1, ht);
+          }
+        }
+        ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+        // ridge and its faint rim light
+        ctx.beginPath(); ctx.moveTo(0, h);
+        ridge.forEach((y, i) => ctx.lineTo(i / (ridge.length - 1) * w, y * h));
+        ctx.lineTo(w, h); ctx.closePath();
+        ctx.fillStyle = '#01050a'; ctx.fill();
+        ctx.strokeStyle = rgba(p.accent, .25); ctx.lineWidth = 1.2 * u; ctx.stroke();
+      }
+    };
+  }
+});
+
+scene({
+  id: 'warp', name: 'Starfield warp', desc: 'Stars stream past as if the desktop were flying through space.',
+  tags: ['lively', 'interactive'], accent: '#8ab4ff', cost: 1, density: 50, still: 4, densityLabel: 'Stars',
+  create() {
+    let S = [], pal = [], key = '';
+    const star = fresh => ({ x: rand(-1, 1), y: rand(-1, 1), z: fresh ? rand(.05, 1) : 1, c: Math.random() * 4 | 0 });
+    return {
+      init(w, h, p) { S = Array.from({ length: Math.round((150 + 900 * p.density) * areaK(w, h)) }, () => star(true)); },
+      draw(ctx, w, h, t, dt, p) {
+        if (key !== p.hex) { key = p.hex; pal = [rgba(WHITE), rgba(lighten(p.accent, .5)), rgba(p.accent), rgba(rot(p.accent, 40))]; }
+        ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+        ctx.fillStyle = '#02030a'; ctx.fillRect(0, 0, w, h);
+        const m = p.mouse;
+        const cx = w / 2 + (m.active ? (m.x - w / 2) * .25 : Math.sin(t * .15) * w * .04);
+        const cy = h / 2 + (m.active ? (m.y - h / 2) * .25 : Math.cos(t * .11) * h * .04);
+        const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(w, h) * .55);
+        g.addColorStop(0, rgba(p.accent, .18)); g.addColorStop(.4, rgba(rot(p.accent, -40), .05)); g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+        const f = Math.max(w, h) * .5, u = unit(w, h), v = dt * .4, tail = .03 * p.speed + .004;
+        ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+        for (const s of S) {
+          s.z -= v;
+          if (s.z <= .02) { Object.assign(s, star(false)); continue; }
+          const x1 = cx + s.x / s.z * f, y1 = cy + s.y / s.z * f;
+          if (x1 < -20 || x1 > w + 20 || y1 < -20 || y1 > h + 20) { Object.assign(s, star(false)); continue; }
+          const zt = Math.min(1, s.z + tail), x0 = cx + s.x / zt * f, y0 = cy + s.y / zt * f, b = 1 - s.z;
+          ctx.strokeStyle = pal[s.c]; ctx.globalAlpha = clamp(b * 1.5); ctx.lineWidth = Math.max(.7, b * b * 3.2 * u * 1.4);
+          ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+        }
+        ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+      }
+    };
+  }
+});
+
+scene({
+  id: 'rain', name: 'Rain on glass', desc: 'Droplets bead and run down a window over blurred city lights.',
+  tags: ['calm'], accent: '#ffb35c', cost: 2, density: 50, still: 6, densityLabel: 'Rain',
+  create() {
+    let bok = [], stat = [], run = [], acc = 0, key = '', drop = null, cols = [];
+    const mkDrop = () => sprite(64, (g, s) => {
+      const c = s / 2;
+      let r = g.createRadialGradient(c, c * 1.15, 0, c, c, c);
+      r.addColorStop(0, 'rgba(210,225,255,.10)'); r.addColorStop(.7, 'rgba(160,180,210,.10)'); r.addColorStop(.88, 'rgba(0,0,0,.45)'); r.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = r; g.fillRect(0, 0, s, s);
+      r = g.createRadialGradient(c, c * 1.5, 0, c, c * 1.5, c * .6);
+      r.addColorStop(0, 'rgba(255,220,170,.55)'); r.addColorStop(1, 'rgba(255,220,170,0)');
+      g.fillStyle = r; g.fillRect(0, 0, s, s);
+      g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.ellipse(c * .78, c * .62, c * .16, c * .11, -.5, 0, TAU); g.fill();
+    });
+    const mkStat = (w, h, u) => ({ x: rand(w), y: rand(h), r: rand(.8, 3.2) * u * (Math.random() < .1 ? 2 : 1) });
+    return {
+      init(w, h, p) {
+        bok = Array.from({ length: 30 }, () => ({ x: rand(), y: rand(.2, 1.05), r: rand(.03, .12), c: Math.random() * 4 | 0, a: rand(.25, .7), dx: rand(-.006, .006), tw: rand(TAU) }));
+        const u = unit(w, h) * 1.8; stat = []; run = [];
+        const n = (250 + 800 * p.density) * areaK(w, h);
+        for (let i = 0; i < n; i++) stat.push(mkStat(w, h, u));
+        for (let i = 0; i < 4; i++) run.push({ x: rand(w), y: rand(h), r: rand(3.5, 6.5) * u, vy: 0, hold: rand(1), ly: 0 });
+        drop = drop || mkDrop(); key = '';
+      },
+      draw(ctx, w, h, t, dt, p) {
+        if (key !== p.hex) { key = p.hex; cols = [p.accent, rot(p.accent, -25), [150, 200, 255], rot(p.accent, 170)]; }
+        const u = unit(w, h) * 1.8;
+        ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+        ctx.fillStyle = vgrad(ctx, 0, h, [[0, '#0a0f1c'], [1, '#18202e']]); ctx.fillRect(0, 0, w, h);
+        ctx.globalCompositeOperation = 'lighter';
+        const R = Math.max(w, h);
+        for (const b of bok) {
+          const x = ((b.x + b.dx * t) % 1 + 1) % 1 * w, y = b.y * h, r = b.r * R;
+          const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+          const c = cols[b.c], a = b.a * (.8 + .2 * Math.sin(t * .6 + b.tw));
+          g.addColorStop(0, rgba(c, a * .55)); g.addColorStop(.6, rgba(c, a * .25)); g.addColorStop(1, rgba(c, 0));
+          ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+        }
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = 'rgba(20,28,40,.28)'; ctx.fillRect(0, 0, w, h);
+        // new beads
+        acc += dt * (30 + 140 * p.density) * areaK(w, h);
+        while (acc > 1) { stat.push(mkStat(w, h, u)); acc--; }
+        const cap = (500 + 1400 * p.density) * areaK(w, h);
+        if (stat.length > cap) stat.splice(0, stat.length - cap);
+        // runners
+        if (run.length < 3 + p.density * 10 && Math.random() < dt * (.6 + p.density * 2)) run.push({ x: rand(w), y: rand(-.05, .5) * h, r: rand(3.5, 7) * u, vy: 0, hold: rand(.2, 1), ly: 0 });
+        for (let i = run.length - 1; i >= 0; i--) {
+          const d = run[i];
+          if (d.hold > 0) d.hold -= dt; else {
+            d.vy = Math.min(d.vy + 900 * u * dt, 260 * u);
+            d.y += d.vy * dt; d.x += Math.sin(d.y * .05) * .25 * u;
+            if (Math.random() < dt * 1.2) { d.hold = rand(.05, .5); d.vy = 0; }
+            if (d.y - d.ly > d.r * 1.3) { d.ly = d.y; if (Math.random() < .7) stat.push({ x: d.x + rand(-1, 1) * u, y: d.y - d.r * 1.4, r: d.r * rand(.2, .4) }); }
+            const rr = d.r * 1.3;
+            for (let j = stat.length - 1; j >= 0; j--) { const s = stat[j]; if (Math.abs(s.y - d.y) < rr && Math.abs(s.x - d.x) < rr) { stat.splice(j, 1); d.r = Math.min(d.r + s.r * .04, 9 * u); } }
+          }
+          if (d.y - d.r > h) run.splice(i, 1);
+        }
+        for (const s of stat) ctx.drawImage(drop, s.x - s.r, s.y - s.r, s.r * 2, s.r * 2);
+        for (const d of run) ctx.drawImage(drop, d.x - d.r, d.y - d.r * 1.25, d.r * 2, d.r * 2.5);
+      }
+    };
+  }
+});
+
+scene({
+  id: 'matrix', name: 'Code rain', desc: 'Columns of glyphs fall and flicker, with bright leading characters.',
+  tags: ['lively'], accent: '#3dff7a', cost: 2, density: 55, still: 9, densityLabel: 'Streams',
+  create() {
+    let cols = [], fs = 14, rows = 0;
+    const G = 'ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜ0123456789:.=*+<>';
+    const ch = () => G[Math.random() * G.length | 0];
+    const col = (p, top) => ({ y: top ? rand(-rows, rows) : rand(-rows * .6, 0), v: rand(7, 20), len: Math.round(rand(8, 26) * (.6 + p.density * .8)), on: Math.random() < .35 + .6 * p.density });
+    return {
+      init(w, h, p) {
+        fs = Math.max(9, Math.round(Math.min(w, h) / 34)); rows = Math.ceil(h / fs) + 1;
+        cols = Array.from({ length: Math.ceil(w / fs) }, () => Object.assign(col(p, true), { ch: Array.from({ length: rows }, ch) }));
+      },
+      draw(ctx, w, h, t, dt, p) {
+        ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+        ctx.fillStyle = '#010804'; ctx.fillRect(0, 0, w, h);
+        ctx.font = `${fs}px "Noto Sans Mono", ui-monospace, monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+        const body = rgba(p.accent), head = rgba(lighten(p.accent, .8));
+        for (let i = 0; i < cols.length; i++) {
+          const c = cols[i], x = i * fs + fs / 2;
+          if (!c.on) { if (Math.random() < dt * .4) { Object.assign(c, col(p, false)); c.on = true; } continue; }
+          c.y += c.v * dt;
+          if (Math.random() < dt * 10) c.ch[Math.random() * rows | 0] = ch();
+          const hd = Math.floor(c.y);
+          ctx.fillStyle = body;
+          for (let k = 1; k < c.len; k++) {
+            const r = hd - k; if (r < 0 || r >= rows) continue;
+            const a = 1 - k / c.len; ctx.globalAlpha = a * a * .9; ctx.fillText(c.ch[r], x, r * fs);
+          }
+          if (hd >= 0 && hd < rows) { ctx.globalAlpha = 1; ctx.fillStyle = head; ctx.fillText(c.ch[hd], x, hd * fs); }
+          if (hd - c.len > rows) Object.assign(c, col(p, false));
+        }
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = vgrad(ctx, 0, h, [[0, 'rgba(1,8,4,.55)'], [.25, 'rgba(1,8,4,0)'], [.8, 'rgba(1,8,4,0)'], [1, 'rgba(1,8,4,.6)']]);
+        ctx.fillRect(0, 0, w, h);
+      }
+    };
+  }
+});
+
+scene({
+  id: 'lava', name: 'Lava lamp', desc: 'Soft wax blobs rise, merge and split in a warm glow.',
+  tags: ['calm'], accent: '#ff5a36', cost: 3, density: 45, still: 12, densityLabel: 'Blobs',
+  create() {
+    let balls = [], buf, bctx, img, px, bw = 0, bh = 0, pal = new Uint32Array(256), key = '';
+    return {
+      init(w, h, p) {
+        bw = clamp(Math.round(w / 5), 90, 240); bh = Math.max(40, Math.round(bw * h / w));
+        buf = document.createElement('canvas'); buf.width = bw; buf.height = bh; bctx = buf.getContext('2d');
+        img = bctx.createImageData(bw, bh); px = new Uint32Array(img.data.buffer);
+        balls = Array.from({ length: 4 + Math.round(p.density * 9) }, () => ({ x: rand(.12, .88), r: rand(.07, .14), ph: rand(TAU), sp: rand(.07, .17), wx: rand(.02, .07), wp: rand(TAU) }));
+        key = '';
+      },
+      draw(ctx, w, h, t, dt, p) {
+        if (key !== p.hex) {
+          key = p.hex;
+          const bg = darken(rot(p.accent, -35), .86), glow = darken(p.accent, .35), edge = p.accent, core = lighten(rot(p.accent, 25), .45);
+          for (let i = 0; i < 256; i++) {
+            const f = i / 128; let c;
+            if (f < .7) c = mix(bg, glow, Math.pow(f / .7, 3) * .45);
+            else if (f < 1) c = mix(mix(bg, glow, .45), edge, Math.pow((f - .7) / .3, 2));
+            else c = mix(edge, core, clamp((f - 1) / 1));
+            pal[i] = (255 << 24 | (c[2] | 0) << 16 | (c[1] | 0) << 8 | (c[0] | 0)) >>> 0;
+          }
+        }
+        // compact kernel (1 - d²/2.5r²)², scaled so the surface (f = 1) sits at d = r
+        const S = Math.min(bw, bh) * 1.1, B = balls.map(b => ({
+          x: (b.x + b.wx * Math.sin(t * b.sp * 1.7 + b.wp)) * bw,
+          y: (.5 - .56 * Math.sin(t * b.sp + b.ph)) * bh,
+          R2: 2.5 * (b.r * S) * (b.r * S)
+        }));
+        const n = B.length, poolH = bh * .1;
+        for (let y = 0; y < bh; y++) {
+          const yb = bh - y, pool = (yb < poolH * 2 ? .9 * Math.pow(1 - yb / (poolH * 2), 2) * 2.2 : 0) + (y < poolH ? .7 * Math.pow(1 - y / poolH, 2) * 2 : 0);
+          let o = y * bw;
+          for (let x = 0; x < bw; x++) {
+            let f = pool;
+            for (let k = 0; k < n; k++) { const b = B[k], dx = x - b.x, dy = y - b.y, q = 1 - (dx * dx + dy * dy) / b.R2; if (q > 0) f += q * q * 2.78; }
+            px[o++] = pal[f >= 1.99 ? 255 : (f * 128) | 0];
+          }
+        }
+        bctx.putImageData(img, 0, 0);
+        ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+        ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(buf, 0, 0, w, h);
+        const gx = ctx.createLinearGradient(0, 0, w, 0);
+        gx.addColorStop(0, 'rgba(0,0,0,.45)'); gx.addColorStop(.18, 'rgba(255,255,255,.04)'); gx.addColorStop(.3, 'rgba(255,255,255,0)'); gx.addColorStop(.85, 'rgba(0,0,0,0)'); gx.addColorStop(1, 'rgba(0,0,0,.45)');
+        ctx.fillStyle = gx; ctx.fillRect(0, 0, w, h);
+      }
+    };
+  }
+});
+
+scene({
+  id: 'constellation', name: 'Constellation', desc: 'Drifting points link into a web that gathers around the pointer.',
+  tags: ['calm', 'interactive'], accent: '#7cc4ff', cost: 2, density: 50, still: 3, densityLabel: 'Points',
+  create() {
+    let pts = [];
+    return {
+      init(w, h, p) {
+        const n = Math.round((35 + 140 * p.density) * clamp(areaK(w, h), .4, 1.4));
+        pts = Array.from({ length: n }, () => { const a = rand(TAU); return { x: rand(w), y: rand(h), vx: Math.cos(a), vy: Math.sin(a), r: rand(1, 2.4) }; });
+      },
+      draw(ctx, w, h, t, dt, p) {
+        const u = unit(w, h);
+        ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+        const g = ctx.createRadialGradient(w * .5, h * .4, 0, w * .5, h * .4, Math.max(w, h) * .75);
+        g.addColorStop(0, rgba(darken(rot(p.accent, 20), .78))); g.addColorStop(1, '#04060d');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+        const m = p.mouse, act = m.active;
+        const mx = act ? m.x : w * (.5 + .3 * Math.sin(t * .23)), my = act ? m.y : h * (.5 + .25 * Math.sin(t * .31 + 1));
+        const R = Math.min(w, h) * .3, base = 18 * u, D = Math.min(w, h) * .2, D2 = D * D, str = act ? 1 : .35;
+        for (const q of pts) {
+          const dx = mx - q.x, dy = my - q.y, d = Math.hypot(dx, dy);
+          if (d < R && d > 1) { const k = (1 - d / R) * 40 * str * dt; q.vx += dx / d * k; q.vy += dy / d * k; }
+          const s = Math.hypot(q.vx, q.vy); if (s > 1.2) { q.vx *= .985; q.vy *= .985; }
+          q.x += q.vx * base * dt; q.y += q.vy * base * dt;
+          if (q.x < -10) q.x = w + 10; else if (q.x > w + 10) q.x = -10;
+          if (q.y < -10) q.y = h + 10; else if (q.y > h + 10) q.y = -10;
+        }
+        const buckets = [[], [], [], []];
+        for (let i = 0; i < pts.length; i++) {
+          const a = pts[i];
+          for (let j = i + 1; j < pts.length; j++) {
+            const b = pts[j], dx = a.x - b.x, dy = a.y - b.y, d2 = dx * dx + dy * dy;
+            if (d2 < D2) buckets[Math.min(3, (Math.sqrt(d2) / D * 4) | 0)].push(a.x, a.y, b.x, b.y);
+          }
+        }
+        ctx.strokeStyle = rgba(p.accent); ctx.lineWidth = Math.max(.6, u);
+        buckets.forEach((L, k) => {
+          if (!L.length) return; ctx.globalAlpha = (.55 - k * .13); ctx.beginPath();
+          for (let i = 0; i < L.length; i += 4) { ctx.moveTo(L[i], L[i + 1]); ctx.lineTo(L[i + 2], L[i + 3]); }
+          ctx.stroke();
+        });
+        if (act) {
+          ctx.strokeStyle = rgba(lighten(p.accent, .5)); ctx.beginPath();
+          for (const q of pts) { const d = Math.hypot(q.x - mx, q.y - my); if (d < D * 1.2) { ctx.moveTo(mx, my); ctx.lineTo(q.x, q.y); } }
+          ctx.globalAlpha = .35; ctx.stroke();
+        }
+        ctx.globalAlpha = 1; ctx.fillStyle = rgba(lighten(p.accent, .6));
+        ctx.beginPath();
+        for (const q of pts) { const r = q.r * u * 1.5; ctx.moveTo(q.x + r, q.y); ctx.arc(q.x, q.y, r, 0, TAU); }
+        ctx.fill();
+      }
+    };
+  }
+});
+
+scene({
+  id: 'ocean', name: 'Ocean at dusk', desc: 'Layered swells roll toward you under a low sun with glittering reflections.',
+  tags: ['calm'], accent: '#2fa8d8', cost: 2, density: 50, still: 5, densityLabel: 'Swell',
+  create() {
+    let glints = [];
+    return {
+      init(w, h, p) { glints = Array.from({ length: 90 }, () => ({ d: Math.pow(Math.random(), 1.4), s: rand(-1, 1), k: rand(100) })); },
+      draw(ctx, w, h, t, dt, p) {
+        const u = unit(w, h), hy = h * .5, sx = w * .64, sy = hy - h * .09, sr = h * .07;
+        ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+        ctx.fillStyle = vgrad(ctx, 0, hy, [[0, '#0f1638'], [.45, '#3e3366'], [.8, '#c0607a'], [1, '#f6a476']]);
+        ctx.fillRect(0, 0, w, hy + 2);
+        let g = ctx.createRadialGradient(sx, sy, 0, sx, sy, sr * 6);
+        g.addColorStop(0, 'rgba(255,214,160,.55)'); g.addColorStop(1, 'rgba(255,170,120,0)');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, w, hy);
+        ctx.fillStyle = '#ffe2b0'; ctx.beginPath(); ctx.arc(sx, sy, sr, 0, TAU); ctx.fill();
+        const L = 7 + Math.round(p.density * 6), amp = .6 + p.density * .9;
+        const horizon = mix([246, 164, 118], p.accent, .35), deep = darken(p.accent, .82), mid = darken(p.accent, .4);
+        const step = Math.max(3, w / 180);
+        for (let i = 0; i < L; i++) {
+          const q = i / (L - 1), y0 = hy + (h - hy) * Math.pow(i / L, 1.5), A = h * (.003 + .035 * q * q) * amp;
+          const f = (9 - 7 * q) / w * TAU, sp = .8 + q * 1.1;
+          const bodyC = mix(mix(horizon, mid, clamp(q * 2)), deep, clamp(q * 1.3 - .3));
+          const gg = ctx.createLinearGradient(0, y0 - A, 0, y0 + (h - hy) / L * 2.5);
+          gg.addColorStop(0, rgba(lighten(bodyC, .22))); gg.addColorStop(.35, rgba(bodyC)); gg.addColorStop(1, rgba(darken(bodyC, .25)));
+          ctx.fillStyle = gg; ctx.beginPath(); ctx.moveTo(0, h);
+          for (let x = 0; x <= w + step; x += step) {
+            const y = y0 + A * (Math.sin(x * f + t * sp + i * 1.7) * .55 + perlin(x * f * .35, i * 3.3, t * .25) * 1.1);
+            ctx.lineTo(x, y);
+          }
+          ctx.lineTo(w, h); ctx.closePath(); ctx.fill();
+        }
+        ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = '#ffd9a8'; ctx.lineCap = 'round';
+        for (const gl of glints) {
+          const y = hy + 2 + gl.d * (h - hy) * .95, spread = (sr * .9 + gl.d * w * .12);
+          const x = sx + gl.s * spread * (.6 + .4 * Math.sin(t * .7 + gl.k));
+          const a = clamp(perlin(gl.k, t * 1.4, 0) * 2.2 + .15) * (1 - gl.d * .6);
+          if (a <= 0) continue;
+          ctx.globalAlpha = a; ctx.lineWidth = (1 + gl.d * 2.5) * u;
+          ctx.beginPath(); ctx.moveTo(x - (6 + gl.d * 30) * u, y); ctx.lineTo(x + (6 + gl.d * 30) * u, y); ctx.stroke();
+        }
+        ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+      }
+    };
+  }
+});
+
+scene({
+  id: 'fireflies', name: 'Fireflies', desc: 'Lights wander and pulse between pine silhouettes on a summer night.',
+  tags: ['calm'], accent: '#d9ff6a', cost: 1, density: 45, still: 7, densityLabel: 'Fireflies',
+  create() {
+    let flies = [], layers = [], glow = null, key = '';
+    const pine = (ctx, x, base, hh, ww) => {
+      const tiers = 5; ctx.moveTo(x, base - hh);
+      for (let i = 1; i <= tiers; i++) { const y = base - hh + hh * i / tiers, wi = ww * (i / tiers) * .5; ctx.lineTo(x + wi, y); ctx.lineTo(x + wi * .45, y); }
+      ctx.lineTo(x + ww * .05, base); ctx.lineTo(x - ww * .05, base);
+      for (let i = tiers; i >= 1; i--) { const y = base - hh + hh * i / tiers, wi = ww * (i / tiers) * .5; ctx.lineTo(x - wi * .45, y); ctx.lineTo(x - wi, y); }
+      ctx.closePath();
+    };
+    return {
+      init(w, h, p) {
+        flies = Array.from({ length: Math.round((15 + 110 * p.density) * clamp(areaK(w, h), .5, 1.4)) }, () => ({ x: rand(), y: rand(.3, .95), ph: rand(TAU), f: rand(.5, 1.5), s: rand(.6, 1.4), seed: rand(200) }));
+        layers = [0, 1, 2].map(l => { const arr = []; let x = -.05; while (x < 1.05) { arr.push({ x, h: rand(.22, .42) * (1 + l * .2), w: rand(.06, .1) * (1 + l * .3) }); x += rand(.04, .1) * (1 + l * 1.4); } return arr; });
+        key = '';
+      },
+      draw(ctx, w, h, t, dt, p) {
+        if (key !== p.hex) { key = p.hex; glow = glowSprite(p.accent, .18); }
+        const u = unit(w, h);
+        ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+        ctx.fillStyle = vgrad(ctx, 0, h, [[0, '#030a10'], [.55, '#071a1a'], [1, '#0b231b']]); ctx.fillRect(0, 0, w, h);
+        let g = ctx.createRadialGradient(w * .8, h * .15, 0, w * .8, h * .15, h * .5);
+        g.addColorStop(0, 'rgba(200,220,255,.18)'); g.addColorStop(1, 'rgba(200,220,255,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#e6eef7'; ctx.beginPath(); ctx.arc(w * .8, h * .15, h * .035, 0, TAU); ctx.fill();
+        const drawLayer = (l, col) => { ctx.fillStyle = col; ctx.beginPath(); for (const tr of layers[l]) pine(ctx, tr.x * w, h * (1.02 - l * .0), tr.h * h, tr.w * w); ctx.fill(); };
+        drawLayer(0, '#0a2620');
+        ctx.fillStyle = vgrad(ctx, h * .5, h, [[0, 'rgba(120,160,150,0)'], [1, 'rgba(120,160,150,.12)']]); ctx.fillRect(0, h * .5, w, h * .5);
+        drawLayer(1, '#061813');
+        ctx.globalCompositeOperation = 'lighter';
+        for (const f of flies) {
+          const a = perlin(f.seed, t * .12, 0) * TAU * 2;
+          f.x += Math.cos(a) * dt * .025 * f.s; f.y += Math.sin(a) * dt * .018 * f.s;
+          if (f.x < -.02) f.x = 1.02; else if (f.x > 1.02) f.x = -.02;
+          f.y = clamp(f.y, .2, .98);
+          const b = Math.pow(Math.max(0, Math.sin(t * f.f * 1.6 + f.ph)), 3), sz = (8 + 34 * b) * u * f.s, x = f.x * w, y = f.y * h;
+          ctx.globalAlpha = .12 + .88 * b; ctx.drawImage(glow, x - sz / 2, y - sz / 2, sz, sz);
+        }
+        ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+        drawLayer(2, '#020806');
+      }
+    };
+  }
+});
+
+scene({
+  id: 'synthwave', name: 'Synthwave grid', desc: 'A neon grid scrolls toward a striped sun behind wireframe mountains.',
+  tags: ['lively'], accent: '#ff3cac', cost: 1, density: 50, still: 2, densityLabel: 'Grid lines',
+  create() {
+    let stars = [], mtn = [];
+    return {
+      init(w, h, p) {
+        stars = Array.from({ length: 90 }, () => ({ x: rand(), y: rand(.55), r: rand(.5, 1.5), ph: rand(TAU) }));
+        mtn = [0, 1].map(l => { const a = []; for (let i = 0; i <= 30; i++) { const e = Math.abs(i / 30 - .5) * 2; a.push(clamp(rand(.02, .14) * (.4 + e) * (1 - l * .35) + (e > .3 ? .02 : -.05), 0)); } return a; });
+      },
+      draw(ctx, w, h, t, dt, p) {
+        const u = unit(w, h), hy = h * .6, cx = w / 2, A = p.accent, A2 = rot(A, 45);
+        ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+        ctx.fillStyle = vgrad(ctx, 0, hy, [[0, '#080114'], [.55, '#250843'], [1, rgba(mix(A, [37, 8, 67], .35))]]); ctx.fillRect(0, 0, w, hy);
+        ctx.fillStyle = '#fff';
+        for (const s of stars) { ctx.globalAlpha = .3 + .3 * Math.sin(t * 2 + s.ph); ctx.fillRect(s.x * w, s.y * hy, s.r * u * 1.5, s.r * u * 1.5); }
+        ctx.globalAlpha = 1;
+        const R = h * .24, sy = hy - R * .35;
+        let g = ctx.createRadialGradient(cx, sy, R * .6, cx, sy, R * 2.2);
+        g.addColorStop(0, rgba(A, .45)); g.addColorStop(1, rgba(A, 0)); ctx.fillStyle = g; ctx.fillRect(0, 0, w, hy);
+        ctx.save(); ctx.beginPath(); ctx.rect(cx - R, sy - R, R * 2, R * 1.05);
+        const ph = (t * .08) % 1;
+        for (let i = 0; i < 7; i++) { const k = (i + ph) / 7, y = sy + R * (.05 + k * .95), gh = R * .02 + R * .085 * k; ctx.rect(cx - R, y + gh, R * 2, R / 7 - gh); }
+        ctx.clip();
+        ctx.fillStyle = vgrad(ctx, sy - R, sy + R, [[0, '#ffe66b'], [.45, '#ff9a4c'], [1, rgba(A)]]);
+        ctx.beginPath(); ctx.arc(cx, sy, R, 0, TAU); ctx.fill(); ctx.restore();
+        mtn.forEach((m, l) => {
+          ctx.beginPath(); ctx.moveTo(0, hy);
+          m.forEach((v, i) => ctx.lineTo(i / (m.length - 1) * w, hy - v * h * (1.4 - l * .3)));
+          ctx.lineTo(w, hy); ctx.closePath();
+          ctx.fillStyle = l ? '#12041f' : '#1c0632'; ctx.fill();
+          ctx.strokeStyle = rgba(l ? A : A2, l ? .9 : .45); ctx.lineWidth = 1.4 * u; ctx.stroke();
+        });
+        ctx.fillStyle = vgrad(ctx, hy, h, [[0, '#14032a'], [1, '#070010']]); ctx.fillRect(0, hy, w, h - hy);
+        const lines = () => {
+          ctx.beginPath();
+          const nv = 10 + Math.round(p.density * 16);
+          for (let i = -nv; i <= nv; i++) { const xb = cx + i * w * 1.6 / nv; ctx.moveTo(cx + (xb - cx) * .02, hy); ctx.lineTo(xb, h); }
+          const off = (t * .9) % 1, nh = 10 + Math.round(p.density * 14);
+          for (let k = 0; k < nh; k++) { const z = k + 1 - off; if (z <= 0) continue; const y = hy + (h - hy) / z * .9; if (y > h) continue; ctx.moveTo(0, y); ctx.lineTo(w, y); }
+          ctx.stroke();
+        };
+        ctx.save(); ctx.beginPath(); ctx.rect(0, hy, w, h - hy); ctx.clip();
+        ctx.strokeStyle = rgba(A, .25); ctx.lineWidth = 5 * u; lines();
+        ctx.strokeStyle = rgba(lighten(A, .25), .95); ctx.lineWidth = 1.3 * u; lines();
+        ctx.fillStyle = vgrad(ctx, hy, hy + (h - hy) * .35, [[0, '#14032a'], [1, 'rgba(20,3,42,0)']]); ctx.fillRect(0, hy, w, (h - hy) * .35);
+        ctx.restore();
+        g = ctx.createLinearGradient(0, hy - 6 * u, 0, hy + 6 * u);
+        g.addColorStop(0, rgba(A, 0)); g.addColorStop(.5, rgba(lighten(A, .5), .9)); g.addColorStop(1, rgba(A, 0));
+        ctx.fillStyle = g; ctx.fillRect(0, hy - 6 * u, w, 12 * u);
+      }
+    };
+  }
+});
+
+scene({
+  id: 'sky', name: 'Day and night', desc: 'A compressed day: sunrise, noon, sunset and a starry night on loop.',
+  tags: ['calm'], accent: '#ffcf5c', cost: 1, density: 50, still: 35, densityLabel: 'Clouds',
+  create() {
+    let stars = [], clouds = [], hills = [];
+    const KEY = [[-1, [2, 4, 14], [10, 16, 40]], [-.25, [8, 12, 36], [26, 30, 72]], [-.06, [30, 36, 96], [170, 90, 110]],
+      [.04, [52, 84, 160], [255, 166, 112]], [.2, [62, 124, 214], [170, 212, 252]], [1, [40, 110, 216], [196, 228, 255]]];
+    const skyAt = e => { for (let i = 0; i < KEY.length - 1; i++) { const a = KEY[i], b = KEY[i + 1]; if (e <= b[0]) { const k = (e - a[0]) / (b[0] - a[0]); return [mix(a[1], b[1], k), mix(a[2], b[2], k)]; } } return [KEY[5][1], KEY[5][2]]; };
+    return {
+      init(w, h, p) {
+        stars = Array.from({ length: 160 }, () => ({ x: rand(), y: rand(.7), r: rand(.4, 1.5), ph: rand(TAU) }));
+        clouds = Array.from({ length: 2 + Math.round(p.density * 8) }, () => ({ x: rand(1.4), y: rand(.06, .42), s: rand(.5, 1.2), v: rand(.004, .012), puffs: Array.from({ length: 6 }, (_, i) => ({ dx: (i - 2.5) * .028 + rand(-.01, .01), dy: rand(-.02, .01), r: rand(.025, .05) })) }));
+        hills = [0, 1, 2].map(l => Array.from({ length: 41 }, (_, i) => .66 + l * .08 + perlin(i * .12, l * 5, 3) * .12));
+      },
+      draw(ctx, w, h, t, dt, p) {
+        const u = unit(w, h), ph = (t / 48) % 1;
+        // el: sun elevation from -1 (midnight) to 1 (noon)
+        const el = -Math.cos(ph * TAU), [top, bot] = skyAt(clamp(el, -1, 1)), light = clamp(el * 2 + .35);
+        ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+        ctx.fillStyle = vgrad(ctx, 0, h * .8, [[0, rgba(top)], [1, rgba(bot)]]); ctx.fillRect(0, 0, w, h);
+        const sa = clamp(-el * 3 + .3);
+        if (sa > 0) { ctx.fillStyle = '#fff'; for (const s of stars) { ctx.globalAlpha = sa * (.5 + .4 * Math.sin(t * 2 + s.ph)); const r = s.r * u * 1.4; ctx.fillRect(s.x * w, s.y * h, r, r); } ctx.globalAlpha = 1; }
+        const body = (a, col, rr, glowA) => {
+          const x = w * (.5 - .45 * Math.sin(a)), y = h * (.64 + .56 * Math.cos(a));
+          if (y > h * .9) return;
+          const g = ctx.createRadialGradient(x, y, 0, x, y, rr * 7);
+          g.addColorStop(0, rgba(col, glowA)); g.addColorStop(1, rgba(col, 0)); ctx.fillStyle = g; ctx.fillRect(x - rr * 7, y - rr * 7, rr * 14, rr * 14);
+          ctx.fillStyle = rgba(lighten(col, .3)); ctx.beginPath(); ctx.arc(x, y, rr, 0, TAU); ctx.fill();
+        };
+        const warm = 1 - clamp(Math.abs(el) * 4);
+        body(ph * TAU, mix(p.accent, [255, 110, 60], warm * .8), h * .05, .5);
+        body(ph * TAU + Math.PI, [235, 238, 250], h * .035, .25);
+        for (const c of clouds) {
+          const x = (((c.x + t * c.v) % 1.4) - .2) * w, y = c.y * h;
+          const col = mix(mix([40, 46, 72], WHITE, light), bot, .25 + warm * .3);
+          ctx.fillStyle = rgba(col, .85); ctx.beginPath();
+          for (const q of c.puffs) { const r = q.r * c.s * w; ctx.moveTo(x + q.dx * c.s * w + r, y + q.dy * c.s * w); ctx.arc(x + q.dx * c.s * w, y + q.dy * c.s * w, r, 0, TAU); }
+          ctx.fill();
+        }
+        const day = [[110, 150, 120], [76, 120, 88], [46, 88, 64]], night = [[22, 28, 46], [16, 20, 36], [10, 13, 24]];
+        hills.forEach((hl, l) => {
+          ctx.fillStyle = rgba(mix(mix(night[l], day[l], light), bot, .18 - l * .05)); ctx.beginPath(); ctx.moveTo(0, h);
+          hl.forEach((v, i) => ctx.lineTo(i / (hl.length - 1) * w, v * h)); ctx.lineTo(w, h); ctx.closePath(); ctx.fill();
+        });
+      }
+    };
+  }
+});
+
+scene({
+  id: 'sakura', name: 'Sakura drift', desc: 'Cherry blossom petals tumble on a gusting breeze below a flowering branch.',
+  tags: ['calm'], accent: '#ffb7c5', cost: 1, density: 45, still: 6, densityLabel: 'Petals',
+  create() {
+    let petals = [], segs = [], blooms = [];
+    const grow = (x, y, a, len, d) => {
+      const x2 = x + Math.cos(a) * len, y2 = y + Math.sin(a) * len; segs.push([x, y, x2, y2, d]);
+      if (d > 5 || len < .02) { for (let i = 0; i < 4; i++) blooms.push([x2 + rand(-.02, .02), y2 + rand(-.02, .02), rand(.008, .016)]); return; }
+      grow(x2, y2, a + rand(.15, .55), len * rand(.68, .8), d + 1);
+      if (Math.random() < .85) grow(x2, y2, a - rand(.2, .6), len * rand(.6, .75), d + 1);
+    };
+    return {
+      init(w, h, p) {
+        petals = Array.from({ length: Math.round((25 + 150 * p.density) * clamp(areaK(w, h), .4, 1.4)) }, () => ({ x: rand(), y: rand(), z: rand(.3, 1), rot: rand(TAU), spin: rand(-1.5, 1.5), fl: rand(TAU), fs: rand(1, 3), sw: rand(TAU), c: Math.random() * 3 | 0 }))
+          .sort((a, b) => a.z - b.z);
+        segs = []; blooms = []; grow(-.02, .02, .35, .16, 0);
+      },
+      draw(ctx, w, h, t, dt, p) {
+        const u = unit(w, h), A = p.accent, S = Math.min(w, h);
+        ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+        ctx.fillStyle = vgrad(ctx, 0, h, [[0, rgba(mix(A, [255, 246, 240], .78))], [.6, rgba(mix(A, [250, 220, 230], .55))], [1, rgba(mix(rot(A, -30), [90, 70, 110], .55))]]);
+        ctx.fillRect(0, 0, w, h);
+        let g = ctx.createRadialGradient(w * .72, h * .3, 0, w * .72, h * .3, S * .5);
+        g.addColorStop(0, 'rgba(255,250,235,.7)'); g.addColorStop(1, 'rgba(255,250,235,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = rgba(mix(A, [110, 80, 120], .7), .35); ctx.beginPath(); ctx.moveTo(0, h);
+        for (let i = 0; i <= 40; i++) ctx.lineTo(i / 40 * w, h * (.78 + perlin(i * .15, 9, 1) * .12)); ctx.lineTo(w, h); ctx.fill();
+        ctx.strokeStyle = '#3b2630'; ctx.lineCap = 'round';
+        for (const [x1, y1, x2, y2, d] of segs) { ctx.lineWidth = Math.max(1, (7 - d) * 2.2 * u); ctx.beginPath(); ctx.moveTo(x1 * S, y1 * S); ctx.lineTo(x2 * S, y2 * S); ctx.stroke(); }
+        const shades = [lighten(A, .35), A, mix(A, [255, 255, 255], .7)].map(c => rgba(c)), back = rgba(darken(A, .12));
+        ctx.fillStyle = shades[0]; ctx.beginPath();
+        for (const [x, y, r] of blooms) { ctx.moveTo(x * S + r * S, y * S); ctx.arc(x * S, y * S, r * S, 0, TAU); } ctx.fill();
+        const wind = perlin(t * .15, 0, 0) * 1.6 + .5;
+        for (const q of petals) {
+          q.x += (wind * .07 + Math.sin(t * 1.1 + q.sw) * .025) * dt * q.z; q.y += (.04 + .07 * q.z) * dt; q.rot += q.spin * dt;
+          if (q.y > 1.05) { q.y = -.05; q.x = rand(-.2, 1); } if (q.x > 1.05) q.x = -.05; else if (q.x < -.05) q.x = 1.05;
+          const s = (5 + 9 * q.z) * u * 1.4, fl = Math.cos(t * q.fs + q.fl);
+          ctx.setTransform(1, 0, 0, 1, q.x * w, q.y * h); ctx.rotate(q.rot); ctx.scale(Math.max(.15, Math.abs(fl)), 1);
+          ctx.globalAlpha = .45 + .55 * q.z; ctx.fillStyle = fl < 0 ? back : shades[q.c];
+          ctx.beginPath(); ctx.moveTo(0, s);
+          ctx.bezierCurveTo(s * .85, s * .35, s * .75, -s * .6, s * .28, -s); ctx.lineTo(0, -s * .72); ctx.lineTo(-s * .28, -s);
+          ctx.bezierCurveTo(-s * .75, -s * .6, -s * .85, s * .35, 0, s); ctx.fill();
+        }
+        ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
+      }
+    };
+  }
+});
+
+scene({
+  id: 'topo', name: 'Topographic', desc: 'Contour lines of a slowly shifting terrain; the pointer raises a hill.',
+  tags: ['calm', 'interactive'], accent: '#e8c37a', cost: 2, density: 50, still: 10, densityLabel: 'Contours',
+  create() {
+    let F = null, nx = 0, ny = 0, cs = 10, cols = [], key = '', hill = { x: 0, y: 0, a: 0 };
+    const T = [[], [3, 2], [2, 1], [3, 1], [0, 1], [3, 0, 2, 1], [0, 2], [3, 0], [3, 0], [0, 2], [0, 1, 3, 2], [0, 1], [3, 1], [2, 1], [3, 2], []];
+    return {
+      init(w, h, p) { cs = Math.max(5, Math.max(w, h) / 80); nx = Math.ceil(w / cs) + 1; ny = Math.ceil(h / cs) + 1; F = new Float32Array(nx * ny); key = ''; },
+      draw(ctx, w, h, t, dt, p) {
+        const L = 10 + Math.round(p.density * 18);
+        if (key !== p.hex + L) { key = p.hex + L; cols = Array.from({ length: L }, (_, k) => rgba(mix(darken(rot(p.accent, -150), .2), p.accent, k / (L - 1)))); }
+        const u = unit(w, h), M = Math.max(w, h), m = p.mouse;
+        ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+        const g = ctx.createRadialGradient(w * .4, h * .35, 0, w * .4, h * .35, M * .8);
+        g.addColorStop(0, '#1a221f'); g.addColorStop(1, '#0b100e'); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+        hill.a += ((m.active ? 1 : 0) - hill.a) * Math.min(1, dt * 3);
+        if (m.active) { hill.x += (m.x - hill.x) * .2; hill.y += (m.y - hill.y) * .2; }
+        const hr2 = (M * .09) ** 2;
+        for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+          const X = i * cs / M * 3, Y = j * cs / M * 3;
+          let v = perlin(X, Y, t * .05) + .5 * perlin(X * 2 + 11, Y * 2, t * .08);
+          if (hill.a > .01) { const dx = i * cs - hill.x, dy = j * cs - hill.y; v += .7 * hill.a * Math.exp(-(dx * dx + dy * dy) / hr2); }
+          F[j * nx + i] = v;
+        }
+        ctx.strokeStyle = 'rgba(255,255,255,.035)'; ctx.lineWidth = 1; ctx.beginPath();
+        const gs = M / 12;
+        for (let x = gs; x < w; x += gs) { ctx.moveTo(x, 0); ctx.lineTo(x, h); }
+        for (let y = gs; y < h; y += gs) { ctx.moveTo(0, y); ctx.lineTo(w, y); }
+        ctx.stroke();
+        ctx.lineJoin = 'round';
+        for (let k = 0; k < L; k++) {
+          const lv = -.85 + k * (1.85 / L), major = k % 5 === 0;
+          ctx.beginPath();
+          for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+            const a = F[j * nx + i], b = F[j * nx + i + 1], c = F[(j + 1) * nx + i + 1], d = F[(j + 1) * nx + i];
+            const cse = (a > lv ? 8 : 0) | (b > lv ? 4 : 0) | (c > lv ? 2 : 0) | (d > lv ? 1 : 0), seg = T[cse];
+            if (!seg.length) continue;
+            const x0 = i * cs, y0 = j * cs;
+            const pt = e => e === 0 ? [x0 + cs * (lv - a) / (b - a), y0] : e === 1 ? [x0 + cs, y0 + cs * (lv - b) / (c - b)]
+              : e === 2 ? [x0 + cs * (lv - d) / (c - d), y0 + cs] : [x0, y0 + cs * (lv - a) / (d - a)];
+            for (let s = 0; s < seg.length; s += 2) { const p1 = pt(seg[s]), p2 = pt(seg[s + 1]); ctx.moveTo(p1[0], p1[1]); ctx.lineTo(p2[0], p2[1]); }
+          }
+          ctx.strokeStyle = cols[k]; ctx.globalAlpha = major ? .95 : .5; ctx.lineWidth = (major ? 1.8 : .9) * u * 1.3; ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+        if (m.active) {
+          ctx.strokeStyle = rgba(lighten(p.accent, .5), .8); ctx.lineWidth = 1.2 * u; const r = 10 * u;
+          ctx.beginPath(); ctx.arc(m.x, m.y, r, 0, TAU); ctx.moveTo(m.x - r * 2, m.y); ctx.lineTo(m.x - r * .5, m.y); ctx.moveTo(m.x + r * .5, m.y); ctx.lineTo(m.x + r * 2, m.y);
+          ctx.moveTo(m.x, m.y - r * 2); ctx.lineTo(m.x, m.y - r * .5); ctx.moveTo(m.x, m.y + r * .5); ctx.lineTo(m.x, m.y + r * 2); ctx.stroke();
+        }
+      }
+    };
+  }
+});
+
+/* ======================= state ======================= */
+const defaults = d => ({ speed: 100, density: d.density, accent: d.accent, fps: 60, pauseFs: true });
+const cfg = Object.fromEntries(SCENES.map(d => [d.id, defaults(d)]));
+const mq = matchMedia('(prefers-reduced-motion: reduce)');
+const state = { sel: SCENES[0].id, reduced: mq.matches, reducedUser: false, fsApp: false, fsOpen: false, fsPaused: false };
+
+class Inst {
+  constructor(def, canvas, mode) {
+    this.def = def; this.c = canvas; this.mode = mode; this.ctx = canvas.getContext('2d', { alpha: false });
+    this.sim = def.create(); this.t = def.still; this.last = 0; this.need = true; this.dirty = true; this.visible = mode === 'fs';
+    this.mouse = { x: 0, y: 0, active: false }; this.fps = 0; this.dens = -1;
+    canvas.addEventListener('pointermove', e => { const r = canvas.getBoundingClientRect(); this.mouse.x = (e.clientX - r.left) * canvas.width / r.width; this.mouse.y = (e.clientY - r.top) * canvas.height / r.height; this.mouse.active = true; });
+    canvas.addEventListener('pointerleave', () => { this.mouse.active = false; });
+  }
+  setDef(def) { this.def = def; this.sim = def.create(); this.t = def.still; this.need = true; this.dirty = true; this.fps = 0; }
+  fit() {
+    const s = Math.min(devicePixelRatio || 1, this.mode === 'fs' ? 1.5 : 1.25);
+    const w = Math.round(this.c.clientWidth * s), h = Math.round(this.c.clientHeight * s);
+    if (w > 0 && h > 0 && (w !== this.c.width || h !== this.c.height)) { this.c.width = w; this.c.height = h; this.need = true; this.dirty = true; }
+  }
+  paused() { const st = cfg[this.def.id]; return state.reduced || (st.pauseFs && state.fsApp) || (this.mode === 'fs' && state.fsPaused); }
+  tick(now) {
+    const st = cfg[this.def.id], w = this.c.width, h = this.c.height;
+    if (!w || !h) return;
+    const p = { density: st.density / 100, accent: hexRgb(st.accent), hex: st.accent, mouse: this.mouse, speed: st.speed / 100 };
+    if (this.need || this.dens !== st.density) { this.sim.init(w, h, p); this.need = false; this.dens = st.density; this.dirty = true; }
+    if (this.paused()) {
+      if (this.dirty) { if (state.reduced) this.t = this.def.still; this.sim.draw(this.ctx, w, h, this.t, 0, p); this.dirty = false; }
+      this.last = 0; this.fps = 0; return;
+    }
+    const min = st.fps ? 1000 / st.fps : 0;
+    if (this.last && now - this.last < min - 2) return;
+    let dt = this.last ? (now - this.last) / 1000 : 1 / 60;
+    if (this.last) this.fps = this.fps ? this.fps * .9 + (1 / dt) * .1 : 1 / dt;
+    this.last = now; dt = Math.min(dt, .1) * p.speed; this.t += dt;
+    this.sim.draw(this.ctx, w, h, this.t, dt, p); this.dirty = false;
+  }
+}
+
+/* ======================= gallery ======================= */
+const $ = s => document.querySelector(s);
+const gallery = $('#gallery'), insts = [];
+const io = new IntersectionObserver(es => es.forEach(e => { const i = insts.find(x => x.card === e.target); if (i) { i.visible = e.isIntersecting; i.dirty = true; } }), { rootMargin: '40px' });
+SCENES.forEach(d => {
+  const card = document.createElement('div');
+  card.className = 'wp'; card.tabIndex = 0; card.dataset.id = d.id; card.setAttribute('role', 'button');
+  card.setAttribute('aria-label', `${d.name}. ${d.desc}`);
+  card.innerHTML = `<canvas></canvas><div class="badges"></div>
+    <button class="expand" type="button" aria-label="Full-screen preview of ${d.name}"><svg class="i"><use href="#i-expand"/></svg></button>
+    <div class="meta"><b>${d.name}</b><span>${d.tags.includes('interactive') ? 'Reacts to pointer' : d.tags[0] === 'calm' ? 'Calm' : 'Lively'}</span></div>`;
+  gallery.appendChild(card);
+  const inst = new Inst(d, card.querySelector('canvas'), 'card'); inst.card = card; insts.push(inst); io.observe(card);
+  card.addEventListener('click', e => { if (e.target.closest('.expand')) { select(d.id); openFs(); } else select(d.id); });
+  card.addEventListener('dblclick', () => { select(d.id); openFs(); });
+  card.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(d.id); } if (e.key === 'f' || e.key === 'F') { select(d.id); openFs(); } });
+});
+new ResizeObserver(() => insts.forEach(i => i.fit())).observe(gallery);
+
+function badges() {
+  insts.forEach(i => {
+    const st = cfg[i.def.id], b = i.card.querySelector('.badges');
+    b.innerHTML = state.reduced ? '<span class="badge">Still frame</span>' : (st.pauseFs && state.fsApp) ? '<span class="badge">Paused</span>' : '<span class="badge live">Live</span>';
+  });
+}
+
+$('#filter').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  document.querySelectorAll('#filter button').forEach(x => x.classList.toggle('on', x === b));
+  const f = b.dataset.f;
+  insts.forEach(i => i.card.classList.toggle('hidden', f !== 'all' && !i.def.tags.includes(f)));
+  requestAnimationFrame(() => insts.forEach(i => i.fit()));
+});
+
+/* ======================= panel ======================= */
+const PRESETS = ['#3daee9', '#3ddc97', '#ff3cac', '#ffb35c', '#a78bfa', '#ff5a36', '#e8c37a', '#f4f4f4'];
+const def = id => SCENES.find(d => d.id === id);
+function setRange(el, v) { el.value = v; el.style.setProperty('--v', ((v - el.min) / (el.max - el.min) * 100) + '%'); }
+function render() {
+  const d = def(state.sel), st = cfg[d.id];
+  $('#pName').textContent = d.name; $('#pDesc').textContent = d.desc;
+  $('#pTags').innerHTML = d.tags.map(t => `<span class="tag">${t === 'interactive' ? 'Reacts to pointer' : t[0].toUpperCase() + t.slice(1)}</span>`).join('');
+  setRange($('#speed'), st.speed); $('#speedOut').textContent = (st.speed / 100).toFixed(st.speed % 10 ? 2 : 1) + '×';
+  setRange($('#density'), st.density); $('#densityOut').textContent = st.density + '%'; $('#densityLbl').textContent = d.densityLabel;
+  const sw = [d.accent, ...PRESETS.filter(c => c !== d.accent)];
+  const custom = !sw.includes(st.accent);
+  $('#swatches').innerHTML = sw.map((c, i) => `<button type="button" class="sw-c${st.accent === c ? ' on' : ''}" style="background:${c}" data-c="${c}" aria-label="${i ? 'Accent ' + c : 'Default accent'}" aria-pressed="${st.accent === c}"></button>`).join('') +
+    (custom ? `<button type="button" class="sw-c on" style="background:${st.accent}" data-c="${st.accent}" aria-label="Custom accent ${st.accent}" aria-pressed="true"></button>` : '') +
+    `<label class="picker" title="Pick any color"><svg class="i"><use href="#i-plus"/></svg><input type="color" id="pick" value="${st.accent}" aria-label="Pick any color"></label>`;
+  document.querySelectorAll('#fpsSeg button').forEach(b => b.classList.toggle('on', +b.dataset.v === st.fps));
+  $('#pauseFs').checked = st.pauseFs;
+  const est = d.cost * (st.fps ? st.fps / 60 : 1.25) * (.6 + st.density / 125), lvl = est < 1.3 ? 1 : est < 2.3 ? 2 : 3;
+  $('#load').className = 'load l' + lvl; $('#loadTxt').textContent = ['', 'Low', 'Medium', 'High'][lvl];
+  insts.forEach(i => i.card.classList.toggle('on', i.def.id === d.id));
+  insts.forEach(i => i.dirty = true); if (fsInst) fsInst.dirty = true;
+  badges();
+}
+function select(id) { state.sel = id; render(); if (state.fsOpen) { fsInst.setDef(def(id)); fsInst.fit(); $('#fsName').textContent = def(id).name; } }
+const upd = (k, v) => { cfg[state.sel][k] = v; render(); };
+$('#speed').addEventListener('input', e => upd('speed', +e.target.value));
+$('#density').addEventListener('input', e => upd('density', +e.target.value));
+$('#swatches').addEventListener('click', e => { const b = e.target.closest('.sw-c'); if (b) upd('accent', b.dataset.c); });
+$('#swatches').addEventListener('change', e => { if (e.target.id === 'pick') upd('accent', e.target.value); });
+$('#fpsSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) upd('fps', +b.dataset.v); });
+$('#pauseFs').addEventListener('change', e => upd('pauseFs', e.target.checked));
+$('#resetBtn').addEventListener('click', () => { cfg[state.sel] = defaults(def(state.sel)); render(); toast('Reset to defaults'); });
+$('#applyBtn').addEventListener('click', () => toast(`${def(state.sel).name} set as wallpaper (mockup)`));
+$('#fsBtn').addEventListener('click', openFs);
+
+function setReduced(v, fromUser) {
+  state.reduced = v; if (fromUser) state.reducedUser = true;
+  $('#reduced').checked = v; $('#reducedNote').textContent = state.reducedUser ? 'set here' : 'follows system';
+  insts.forEach(i => i.dirty = true); if (fsInst) fsInst.dirty = true; badges(); fsStateBadge();
+}
+$('#reduced').addEventListener('change', e => setReduced(e.target.checked, true));
+mq.addEventListener('change', e => { if (!state.reducedUser) setReduced(e.matches); });
+$('#fsApp').addEventListener('click', e => {
+  state.fsApp = !state.fsApp; e.currentTarget.setAttribute('aria-pressed', state.fsApp);
+  insts.forEach(i => i.dirty = true); badges(); fsStateBadge();
+  toast(state.fsApp ? 'A full-screen app is open. Wallpapers set to pause have frozen.' : 'Full-screen app closed');
+});
+
+let tt; function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 2200); }
+
+const root = document.documentElement;
+function theme(dark) { root.dataset.theme = dark ? 'dark' : 'light'; $('#themeBtn span').textContent = dark ? 'Light' : 'Dark'; }
+theme(matchMedia('(prefers-color-scheme: dark)').matches);
+$('#themeBtn').addEventListener('click', () => theme(root.dataset.theme !== 'dark'));
+
+/* ======================= full screen ======================= */
+const fsEl = $('#fs'); let fsInst = null, idleT, lastFocus = null;
+function fsStateBadge() {
+  if (!fsInst) return;
+  const st = cfg[fsInst.def.id], el = $('#fsState');
+  const msg = state.reduced ? 'Still frame · reduce motion is on' : (st.pauseFs && state.fsApp) ? 'Paused · full-screen app open' : state.fsPaused ? 'Paused' : '';
+  el.hidden = !msg; el.textContent = msg;
+  $('#fsPause').innerHTML = `<svg class="i"><use href="#i-${state.fsPaused ? 'play' : 'pause'}"/></svg>`;
+  $('#fsPause').setAttribute('aria-label', state.fsPaused ? 'Play' : 'Pause');
+}
+function openFs() {
+  lastFocus = document.activeElement;
+  state.fsOpen = true; fsEl.classList.add('open');
+  if (!fsInst) fsInst = new Inst(def(state.sel), $('#fsCanvas'), 'fs'); else fsInst.setDef(def(state.sel));
+  fsInst.fit(); $('#fsName').textContent = def(state.sel).name; fsStateBadge(); poke(); $('#fsClose').focus();
+}
+function closeFs() { state.fsOpen = false; fsEl.classList.remove('open'); insts.forEach(i => { i.dirty = true; i.last = 0; }); if (lastFocus) lastFocus.focus(); }
+function step(dir) { const vis = insts.filter(i => !i.card.classList.contains('hidden')).map(i => i.def.id); const k = vis.indexOf(state.sel); select(vis[(k + dir + vis.length) % vis.length]); fsStateBadge(); poke(); }
+function poke() { fsEl.classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => fsEl.classList.add('idle'), 2600); }
+fsEl.addEventListener('pointermove', poke);
+$('#fsClose').addEventListener('click', closeFs);
+$('#fsPrev').addEventListener('click', () => step(-1));
+$('#fsNext').addEventListener('click', () => step(1));
+$('#fsPause').addEventListener('click', () => { state.fsPaused = !state.fsPaused; fsInst.dirty = true; fsStateBadge(); });
+addEventListener('keydown', e => {
+  if (!state.fsOpen) return;
+  if (e.key === 'Escape') closeFs(); else if (e.key === 'ArrowLeft') step(-1); else if (e.key === 'ArrowRight') step(1);
+  else if (e.key === ' ' && e.target === document.body) { e.preventDefault(); $('#fsPause').click(); }
+  poke();
+});
+addEventListener('resize', () => { if (fsInst && state.fsOpen) fsInst.fit(); });
+
+/* ======================= loop ======================= */
+let lastUi = 0;
+function loop(now) {
+  if (state.fsOpen) fsInst.tick(now);
+  else for (const i of insts) if (i.visible && !i.card.classList.contains('hidden')) i.tick(now);
+  if (now - lastUi > 400) {
+    lastUi = now;
+    const sel = state.fsOpen ? fsInst : insts.find(i => i.def.id === state.sel);
+    const txt = sel && sel.fps ? `${Math.round(sel.fps)} fps now` : (state.reduced ? 'Still frame' : 'Paused or off screen');
+    $('#liveFps').textContent = txt; if (state.fsOpen) $('#fsFps').textContent = sel.fps ? `${Math.round(sel.fps)} fps` : '';
+  }
+  requestAnimationFrame(loop);
+}
+setReduced(state.reduced);
+render();
+insts.forEach(i => i.fit());
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

@@ -5,6 +5,7 @@ import org.kde.kirigami as Kirigami
 import dev.dockyard.kcmhost
 
 // Dockyard Settings. Two planes: a glass rail (navigation, on KWin blur) and a solid deck (content).
+// The Breeze skin (Theme.breeze) flattens both into one opaque window: no blur, no wall, no inset deck.
 QQC2.ApplicationWindow {
     id: root
     title: "Dockyard Settings"
@@ -13,10 +14,10 @@ QQC2.ApplicationWindow {
     height: 780
     minimumWidth: 720
     minimumHeight: 520
-    color: "transparent"
+    color: Theme.breeze ? Theme.glass : "transparent"
     // Our own title bar: KWin's window decoration cannot be blurred, so draw it inside the blurred area.
     flags: Qt.Window | Qt.FramelessWindowHint
-    readonly property int titleH: 38
+    readonly property int titleH: Theme.breeze ? 36 : 38
 
     // The rail collapses to icons when the user asks for it or the window gets narrow.
     readonly property bool narrowWin: width < 940
@@ -146,14 +147,48 @@ QQC2.ApplicationWindow {
 
     function toast(text, icon) { toaster.show(text, icon || "check"); }
 
+    // Colours for the embedded modules. Breeze shows them in the system scheme as it is, unless the
+    // user picked a mode the system scheme does not match; then our Breeze tokens are written instead.
     function syncScheme() {
-        kcms.applyScheme({ paper: Theme.deck, paperAlt: Theme.card, ink: Theme.ink, ink2: Theme.ink2, field: Theme.well,
-                           accent: Theme.accent, accentInk: Theme.accentInk, bad: Theme.bad, ok: Theme.ok, neutral: Theme.neutral });
+        if (Theme.breeze && Theme.sysMatch) {
+            kcms.applyScheme({ system: true });
+            return;
+        }
+        const tokens = {
+            paper: Theme.deck,
+            paperAlt: Theme.card,
+            ink: Theme.ink,
+            ink2: Theme.ink2,
+            field: Theme.well,
+            accent: Theme.accent,
+            accentInk: Theme.accentInk,
+            bad: Theme.bad,
+            ok: Theme.ok,
+            neutral: Theme.neutral
+        };
+        if (Theme.breeze) {
+            tokens.view = Theme.bView;
+            tokens.viewAlt = Theme.bAlt;
+        }
+        kcms.applyScheme(tokens);
     }
-    Connections { target: Theme; function onDarkChanged() { root.syncScheme(); } function onAccentChanged() { root.syncScheme(); } }
+    // Coalesced: a scheme switch changes several of these at once.
+    Timer { id: schemeLater; interval: 0; onTriggered: root.syncScheme() }
+    Connections {
+        target: Theme
+        function onDarkChanged() { schemeLater.restart(); }
+        function onAccentChanged() { schemeLater.restart(); }
+        function onBreezeChanged() {
+            schemeLater.restart();
+            kcms.setBlur(root, !Theme.breeze);
+        }
+        function onSysMatchChanged() { schemeLater.restart(); }
+        // Any kdeglobals edit (a new system scheme) while Breeze shows the system colours.
+        function onSysTextChanged() { if (Theme.breeze) schemeLater.restart(); }
+    }
     Component.onCompleted: {
         syncScheme();
-        kcms.setBlur(root, true);
+        kcms.setBlur(root, !Theme.breeze);
         kcms.watchBackButton();
         const args = Qt.application.arguments.slice(1);
         const c = args.find(x => /^cmd:/.test(x));
@@ -209,7 +244,7 @@ QQC2.ApplicationWindow {
     onClosing: (close) => { if (dirtyPage()) { close.accepted = false; pending = () => Qt.quit(); leaveDialog.open(); } }
 
     // ---- Backdrop: KWin blur, a faint ribbon layer and the glass tint ----
-    Wall { anchors.fill: parent; opacity: Theme.dark ? 0.32 : 0.45 }
+    Wall { visible: !Theme.breeze; anchors.fill: parent; opacity: Theme.dark ? 0.32 : 0.45 }
     Rectangle { anchors.fill: parent; color: Theme.glass; Behavior on color { ColorAnimation { duration: Theme.slow } } }
 
 
@@ -219,7 +254,7 @@ QQC2.ApplicationWindow {
         z: 500
         anchors { left: parent.left; right: parent.right; top: parent.top }
         height: root.titleH
-        Rectangle { anchors.fill: parent; color: Theme.dark ? Qt.rgba(0, 0, 0, 0.16) : Qt.rgba(1, 1, 1, 0.30) }
+        Rectangle { anchors.fill: parent; color: Theme.titleBar }
         Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 1; color: Theme.line }
         DragHandler {
             target: null
@@ -230,10 +265,12 @@ QQC2.ApplicationWindow {
             acceptedButtons: Qt.LeftButton
             onDoubleTapped: root.visibility === Window.Maximized ? root.showNormal() : root.showMaximized()
         }
+        // Breeze centres the caption, like a KWin title bar.
         QQC2.Label {
-            anchors { left: parent.left; leftMargin: 16; verticalCenter: parent.verticalCenter }
+            x: Theme.breeze ? Math.round((parent.width - width) / 2) : 16
+            anchors.verticalCenter: parent.verticalCenter
             text: root.title
-            color: Theme.ink2
+            color: Theme.breeze ? Theme.ink : Theme.ink2
             font.pixelSize: 13
             font.weight: Font.Medium
         }
@@ -243,11 +280,17 @@ QQC2.ApplicationWindow {
                 id: wb
                 property string kind
                 property bool isClose: false
-                width: isClose ? 52 : 44
+                width: Theme.breeze ? 36 : (isClose ? 52 : 44)
                 height: titleBar.height
                 focusPolicy: Qt.NoFocus
                 Accessible.name: kind
-                background: Rectangle { color: wb.isClose ? (wb.down ? "#c43a3f" : wb.hovered ? "#e5484d" : "transparent") : (wb.down ? Theme.press : wb.hovered ? Theme.hover : "transparent") }
+                background: Rectangle {
+                    color: {
+                        if (wb.isClose) return wb.down ? "#c43a3f" : wb.hovered ? "#e5484d" : "transparent";
+                        if (Theme.breeze) return wb.down ? Theme.press : wb.hovered ? Theme.bBtnHover : "transparent";
+                        return wb.down ? Theme.press : wb.hovered ? Theme.hover : "transparent";
+                    }
+                }
                 contentItem: Item {
                     Canvas {
                         anchors.centerIn: parent
@@ -312,6 +355,7 @@ QQC2.ApplicationWindow {
         }
         Rectangle { visible: root.compact; anchors.centerIn: parent; width: 24; height: 1; color: Theme.line }
     }
+    readonly property int navH: Theme.breeze ? 34 : 38
     component NavItem: QQC2.AbstractButton {
         id: nb
         property string rowKey
@@ -321,8 +365,10 @@ QQC2.ApplicationWindow {
         readonly property bool isCur: root.viewKey === rowKey
         onIsCurChanged: if (isCur) navCol.cur = nb
         Component.onCompleted: if (isCur) navCol.cur = nb
+        // Breeze: the current row is a solid accent bar, so its text and icon take the accent's ink.
+        readonly property bool solid: Theme.breeze && isCur
         width: navCol.width
-        height: 38
+        height: root.navH
         focusPolicy: Qt.TabFocus
         Accessible.name: rowText
         background: Rectangle {
@@ -334,13 +380,17 @@ QQC2.ApplicationWindow {
         contentItem: RowLayout {
             spacing: 11
             Item { Layout.fillWidth: root.compact; Layout.preferredWidth: root.compact ? 0 : 3 }
-            Ico { name: nb.rowIcon; size: 18; color: nb.isCur ? Theme.accentInk : (nb.hovered ? Theme.ink : Theme.ink2) }
+            Ico {
+                name: nb.rowIcon
+                size: 18
+                color: nb.solid ? Theme.accentFg : nb.isCur ? Theme.accentInk : (nb.hovered ? Theme.ink : Theme.ink2)
+            }
             QQC2.Label {
                 visible: !root.compact
                 Layout.fillWidth: true
                 text: nb.rowText
                 elide: Text.ElideRight
-                color: nb.isCur || nb.hovered ? Theme.ink : Theme.a(Theme.ink, 0.84)
+                color: nb.solid ? Theme.accentFg : nb.isCur || nb.hovered ? Theme.ink : Theme.a(Theme.ink, 0.84)
                 font.pixelSize: Theme.fsSmall + 0.5
                 font.weight: nb.isCur ? Font.DemiBold : Font.Normal
             }
@@ -349,7 +399,7 @@ QQC2.ApplicationWindow {
                 Layout.maximumWidth: 92
                 text: nb.rowStatus
                 elide: Text.ElideRight
-                color: nb.isCur ? Theme.ink2 : Theme.ink3
+                color: nb.solid ? Theme.a(Theme.accentFg, 0.85) : nb.isCur ? Theme.ink2 : Theme.ink3
                 font.pixelSize: Theme.fsCaption
                 font.features: { "tnum": 1 }
             }
@@ -367,6 +417,13 @@ QQC2.ApplicationWindow {
             Layout.fillHeight: true
             Layout.preferredWidth: root.compact ? 68 : 264
             Behavior on Layout.preferredWidth { NumberAnimation { duration: Theme.dur; easing.type: Easing.OutCubic } }
+            // Breeze: a hairline between the sidebar and the content, in place of the inset deck.
+            Rectangle {
+                visible: Theme.breeze
+                anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
+                width: 1
+                color: Theme.line
+            }
 
             ColumnLayout {
                 anchors { fill: parent; leftMargin: 10; rightMargin: root.compact ? 10 : 8; topMargin: 12; bottomMargin: 12 }
@@ -382,7 +439,7 @@ QQC2.ApplicationWindow {
                         Layout.preferredWidth: 32
                         Layout.preferredHeight: 32
                         Layout.leftMargin: root.compact ? 0 : 4
-                        radius: 10
+                        radius: Theme.breeze ? 7 : 10
                         gradient: Gradient {
                             GradientStop { position: 0; color: Qt.lighter(Theme.accent, 1.18) }
                             GradientStop { position: 1; color: Theme.accent }
@@ -406,15 +463,24 @@ QQC2.ApplicationWindow {
                 QQC2.AbstractButton {
                     id: searchBtn
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 36
+                    Layout.preferredHeight: Theme.breeze ? 30 : 36
                     focusPolicy: Qt.TabFocus
                     Accessible.name: "Search settings"
                     onClicked: searchPal.openWith("")
+                    // Breeze: a view-coloured text field with a 1 px frame that turns blue on hover.
                     background: Rectangle {
                         radius: Theme.rCtl
-                        color: searchBtn.hovered ? Theme.a(Theme.ink, Theme.dark ? 0.09 : 0.07) : Theme.a(Theme.ink, Theme.dark ? 0.06 : 0.05)
+                        color: {
+                            if (Theme.breeze) return Theme.card;
+                            return searchBtn.hovered
+                                ? Theme.a(Theme.ink, Theme.dark ? 0.09 : 0.07)
+                                : Theme.a(Theme.ink, Theme.dark ? 0.06 : 0.05);
+                        }
                         border.width: 1
-                        border.color: Theme.a(Theme.ink, Theme.dark ? 0.07 : 0.08)
+                        border.color: {
+                            if (Theme.breeze) return searchBtn.hovered ? Theme.accent : Theme.wellRim;
+                            return Theme.a(Theme.ink, Theme.dark ? 0.07 : 0.08);
+                        }
                         Behavior on color { ColorAnimation { duration: Theme.fast } }
                         FocusRing { shown: searchBtn.visualFocus; round: Theme.rCtl }
                     }
@@ -445,12 +511,20 @@ QQC2.ApplicationWindow {
                         id: pill
                         visible: navCol.cur !== null && navCol.cur.isCur === true
                         width: navCol.width
-                        height: 38
+                        height: root.navH
                         radius: Theme.rCtl
                         y: navCol.cur ? navCol.cur.y : 0
-                        color: Theme.accentSoft
+                        color: Theme.breeze ? Theme.accent : Theme.accentSoft
                         Behavior on y { enabled: Theme.motion; NumberAnimation { duration: Theme.slow; easing.type: Easing.OutCubic } }
-                        Rectangle { x: 0; anchors.verticalCenter: parent.verticalCenter; width: 3; height: 16; radius: 1.5; color: Theme.accent; visible: !root.compact }
+                        Rectangle {
+                            visible: !root.compact && !Theme.breeze
+                            x: 0
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 3
+                            height: 16
+                            radius: 1.5
+                            color: Theme.accent
+                        }
                     }
                     Column {
                         id: navCol
@@ -535,19 +609,21 @@ QQC2.ApplicationWindow {
         Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
+            // Dockyard: an inset rounded deck. Breeze: the window colour, edge to edge.
             Rectangle {
                 id: deck
-                anchors { fill: parent; topMargin: 8; rightMargin: 8; bottomMargin: 8 }
+                readonly property int inset: Theme.breeze ? 0 : 8
+                anchors { fill: parent; topMargin: deck.inset; rightMargin: deck.inset; bottomMargin: deck.inset }
                 radius: Theme.rDeck
                 color: Theme.deck
-                border.width: 1
+                border.width: Theme.breeze ? 0 : 1
                 border.color: Theme.deckRim
                 Behavior on color { ColorAnimation { duration: Theme.slow } }
 
                 Loader {
                     id: loader
                     anchors.fill: parent
-                    anchors.margins: 1
+                    anchors.margins: Theme.breeze ? 0 : 1
                     clip: true
                     transform: Translate { id: slideIn; y: 0 }
                     onLoaded: if (Theme.motion) enter.restart()

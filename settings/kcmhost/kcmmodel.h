@@ -27,6 +27,8 @@ public:
     Q_INVOKABLE int indexOfId(const QString &id) const;
     Q_INVOKABLE QVariantList search(const QString &text) const;
     // Writes a KDE colour scheme from our theme tokens and applies it, so embedded modules match.
+    // tokens.system = true copies the system colour scheme instead (the Breeze skin, stock look);
+    // optional view / viewAlt keys give views their own colour instead of the paper.
     Q_INVOKABLE void applyScheme(const QVariantMap &tokens);
     // Asks KWin to blur whatever is behind the window (needs a translucent window).
     Q_INVOKABLE void setBlur(QWindow *window, bool on);

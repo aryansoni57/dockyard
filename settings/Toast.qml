@@ -21,17 +21,26 @@ Item {
     Timer { id: hide; interval: 2800; onTriggered: t.up = false }
     Rectangle {
         id: pillBox
+        readonly property color fg: Theme.breeze ? Theme.deck : (Theme.dark ? "#241a28" : "#f6eff6")
         width: Math.min(row.implicitWidth + 28, (t.parent ? t.parent.width : 600) - 48)
         height: 40
-        radius: 20
-        color: Theme.dark ? "#f3ebf2" : "#241a28"
+        radius: Theme.breeze ? Theme.rCard : 20
+        // Inverted pill: Breeze uses its own ink and window colours, Dockyard its warm pair.
+        color: Theme.breeze ? Theme.ink : (Theme.dark ? "#f3ebf2" : "#241a28")
         RowLayout {
             id: row
             anchors.centerIn: parent
             width: parent.width - 28
             spacing: 9
-            Ico { name: t.iconName; size: 16; color: Theme.dark ? "#241a28" : "#f6eff6" }
-            QQC2.Label { text: t.text; color: Theme.dark ? "#241a28" : "#f6eff6"; font.pixelSize: Theme.fsSmall; font.weight: Font.Medium; elide: Text.ElideRight; Layout.fillWidth: true }
+            Ico { name: t.iconName; size: 16; color: pillBox.fg }
+            QQC2.Label {
+                text: t.text
+                color: pillBox.fg
+                font.pixelSize: Theme.fsSmall
+                font.weight: Font.Medium
+                elide: Text.ElideRight
+                Layout.fillWidth: true
+            }
         }
         MouseArea { anchors.fill: parent; onClicked: t.up = false }
     }

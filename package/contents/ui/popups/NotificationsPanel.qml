@@ -17,11 +17,14 @@ ColumnLayout {
     readonly property var service: applet.notificationService
 
     spacing: 0
-    // Grows with the list up to a cap, so a short or empty history leaves no gap.
+    // List height from the row count (capped), never from the list itself.
+    // Fixed list height while there is history. It used to follow list.contentHeight, but the
+    // popup window's height feeds the ListView's height, which changes how many delegates exist
+    // and so contentHeight again: a binding loop that spun plasmashell's main thread at 100%.
     implicitHeight: header.implicitHeight + Kirigami.Units.largeSpacing * 2
         + (warning.visible ? warning.implicitHeight : 0)
         + (panel.service.count > 0
-            ? Math.min(list.contentHeight, Kirigami.Units.gridUnit * 22)
+            ? Kirigami.Units.gridUnit * Math.min(22, panel.service.count * 6)
             : placeholder.implicitHeight + Kirigami.Units.largeSpacing * 2)
 
     // Rows that arrived since the last look keep their dot while this stays open.

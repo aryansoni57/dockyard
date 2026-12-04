@@ -7,7 +7,7 @@ items (kind "plane"); everything else is kind "event".
 Handles UTC / TZID / floating times, all-day events and the common RRULE forms
 (DAILY/WEEKLY/MONTHLY/YEARLY, INTERVAL, BYDAY, COUNT, UNTIL, EXDATE). Stdlib only.
 """
-import json, os, re, sys, urllib.request, urllib.error
+import json, os, re, sys, urllib.request, urllib.parse, urllib.error
 from datetime import datetime, timedelta, timezone, date
 from zoneinfo import ZoneInfo
 
@@ -167,6 +167,20 @@ def plane_items(cfg):
         d = json.load(urllib.request.urlopen(req, timeout=15))
         return d.get("results", []) if isinstance(d, dict) else d
 
+    def get_all(path):
+        # Follow Plane's cursor pagination, capped so a runaway server cannot loop forever.
+        out_, cursor = [], ""
+        for _ in range(50):
+            req = urllib.request.Request(base + path + cursor, headers={"X-API-Key": key, "User-Agent": "Dockyard"})
+            d = json.load(urllib.request.urlopen(req, timeout=15))
+            if not isinstance(d, dict):
+                return d
+            out_ += d.get("results", [])
+            if not d.get("next_page_results") or not d.get("next_cursor"):
+                break
+            cursor = "&cursor=" + urllib.parse.quote(str(d["next_cursor"]))
+        return out_
+
     def get_one(path):
         req = urllib.request.Request(base + path, headers={"X-API-Key": key, "User-Agent": "Dockyard"})
         return json.load(urllib.request.urlopen(req, timeout=15))
@@ -180,7 +194,13 @@ def plane_items(cfg):
                       if st.get("group") in ("completed", "cancelled")}
         except Exception:
             closed = set()
-        for iss in get("/workspaces/%s/projects/%s/issues/?per_page=100" % (ws, pid)):
+        try:
+            issues = get_all("/workspaces/%s/projects/%s/issues/?per_page=100" % (ws, pid))
+        except urllib.error.HTTPError as ex:
+            if ex.code in (403, 404):  # project the key's user is not a member of
+                continue
+            raise
+        for iss in issues:
             due = iss.get("target_date")
             if not due or iss.get("state") in closed or iss.get("archived_at"):
                 continue

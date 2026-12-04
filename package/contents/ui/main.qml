@@ -32,7 +32,18 @@ PlasmoidItem {
     // Hidden while the player is stopped, so an idle app does not leave an empty bar.
     readonly property bool showMedia: cfg.showMedia && player !== null
     // Every real MPRIS player (the multiplexer mirror is left out), kept by the Repeater below.
-    property var mprisPlayers: []
+    property var mprisRaw: []
+    // Spotify (and other Electron/CEF apps) also register their embedded Chromium as a second MPRIS
+    // player carrying the same track. QML cannot read the player's PID, so the copy is spotted by
+    // its Chromium identity plus a Spotify player on the same track (Chromium titles it
+    // "Title \u2022 Artists"), and dropped.
+    readonly property var mprisPlayers: mprisRaw.filter(p => !(isChromiumId(p)
+        && p.track !== ""
+        && mprisRaw.some(q => q !== p && isSpotify(q) && q.track !== ""
+            && (p.track === q.track || p.track.indexOf(q.track + " • ") === 0))))
+    function isChromiumId(p) {
+        return /chrom/i.test(p.identity);
+    }
     function isSpotify(p) {
         return p.desktopEntry.toLowerCase().indexOf("spotify") >= 0 || p.identity.toLowerCase() === "spotify";
     }
@@ -45,7 +56,8 @@ PlasmoidItem {
     property var mediaPinned: null
     // The player the tile followed last, kept while it still plays so two playing players do not
     // take turns on the tile.
-    property var lastMedia: null
+    // A plain object so reading it inside the mediaPlayer binding adds no dependency (no loop).
+    readonly property var lastMediaMemo: ({ v: null })
     function pickPlayer() {
         const S = Mpris.PlaybackStatus;
         if (mediaPinned !== null && mprisPlayers.indexOf(mediaPinned) >= 0)
@@ -54,19 +66,19 @@ PlasmoidItem {
         const cur = mprisPlayers.indexOf(player) >= 0 ? player : null;
         const playingNow = has(S.Playing);
         if (playingNow.length > 0) {
-            if (playingNow.indexOf(lastMedia) >= 0)
-                return lastMedia;
+            if (playingNow.indexOf(lastMediaMemo.v) >= 0)
+                return lastMediaMemo.v;
             return playingNow.indexOf(cur) >= 0 ? cur : playingNow[0];
         }
         const paused = has(S.Paused);
         if (paused.length > 0) {
-            if (paused.indexOf(lastMedia) >= 0)
-                return lastMedia;
+            if (paused.indexOf(lastMediaMemo.v) >= 0)
+                return lastMediaMemo.v;
             return paused.indexOf(cur) >= 0 ? cur : paused[0];
         }
         return spotifyPlayer;
     }
-    onMediaPlayerChanged: lastMedia = mediaPlayer
+    onMediaPlayerChanged: lastMediaMemo.v = mediaPlayer
     // Players with something loaded: playing, or paused on a track. The media popup lists these.
     readonly property var mediaListPlayers: mprisPlayers.filter(p =>
         p.playbackStatus === Mpris.PlaybackStatus.Playing
@@ -77,11 +89,16 @@ PlasmoidItem {
     function raisePlayer(p) {
         if (!p)
             return false;
+        // MPRIS Raise() makes browsers switch to the playing tab, but they cannot take focus on
+        // Wayland, so the window manager raises the window too.
+        let done = false;
         if (p.canRaise && typeof p.Raise === "function") {
             p.Raise();
-            return true;
+            done = true;
         }
-        return raiseApp(p.desktopEntry);
+        if (p.desktopEntry && raiseApp(p.desktopEntry))
+            done = true;
+        return done;
     }
     // Click on the Now playing tile:
     //   no player              launch Spotify
@@ -328,10 +345,10 @@ PlasmoidItem {
             readonly property var entry: container
             Component.onCompleted: {
                 if (!isMultiplexer)
-                    root.mprisPlayers = root.mprisPlayers.concat([entry]);
+                    root.mprisRaw = root.mprisRaw.concat([entry]);
             }
             Component.onDestruction: {
-                root.mprisPlayers = root.mprisPlayers.filter(p => p !== entry);
+                root.mprisRaw = root.mprisRaw.filter(p => p !== entry);
                 if (root.mediaPinned === entry)
                     root.mediaPinned = null;
             }
@@ -1143,7 +1160,8 @@ PlasmoidItem {
             Rectangle {
                 visible: root.onDesktop && !root.islands
                 anchors.fill: parent
-                radius: height * 0.25
+                // Concentric: tile radius (24% of tile height) plus the padding around the tiles.
+                radius: (height - dock.inset * 2) * 0.24 + dock.inset
                 color: root.glassFill
                 border.width: 1
                 border.color: root.glassEdge
@@ -1152,6 +1170,8 @@ PlasmoidItem {
 
         // The dock scrolls sideways when it is wider than its space: wheel or
         // touchpad anywhere on it, or the edge buttons.
+        // Touchpad pixel deltas are small; scale them so a short swipe moves the dock.
+        readonly property real touchGain: 4
         readonly property bool scrollable: scroller.contentWidth > scroller.width + 1
 
         WheelHandler {
@@ -1162,7 +1182,20 @@ PlasmoidItem {
                 const pd = event.pixelDelta.x !== 0 ? event.pixelDelta.x : event.pixelDelta.y;
                 const ad = event.angleDelta.x !== 0 ? event.angleDelta.x : event.angleDelta.y;
                 // Wheel up / away scrolls toward the start.
-                scroller.scrollBy(-(pd !== 0 ? pd : ad));
+                scroller.scrollBy(-(pd !== 0 ? pd * dock.touchGain : ad));
+            }
+        }
+        // WheelHandler's default orientation is Vertical, and it ignores events with
+        // no vertical delta, so a sideways touchpad swipe needs its own handler.
+        WheelHandler {
+            target: null
+            enabled: dock.scrollable
+            orientation: Qt.Horizontal
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            onWheel: event => {
+                const d = event.pixelDelta.x !== 0 ? event.pixelDelta.x * dock.touchGain : event.angleDelta.x;
+                // Swipe left (content moves left) reveals the end, like a list.
+                scroller.scrollBy(-d);
             }
         }
 
@@ -1203,29 +1236,11 @@ PlasmoidItem {
                         x: modelData.x
                         width: modelData.w
                         height: parent.height
-                        radius: height * 0.34
+                                // Concentric: tile radius (24% of tile height) plus the 8px pill padding.
+                        radius: (height - 16) * 0.24 + 8
                         color: root.glassFill
                         border.width: 1
                         border.color: root.glassEdge
-
-                        // Soft inner top highlight and bottom shade stand in for the mockup's shadow.
-                        Rectangle {
-                            anchors.fill: parent
-                            anchors.margins: 1
-                            radius: parent.radius - 1
-                            color: "transparent"
-                            border.width: 1
-                            border.color: Qt.alpha(Qt.tint("white", Qt.alpha(root.accent, 0.5)), 0.1)
-                        }
-                        Rectangle {
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.bottom: parent.bottom
-                            anchors.margins: parent.radius * 0.5
-                            height: 2
-                            radius: 1
-                            color: Qt.alpha("black", 0.18)
-                        }
 
                         Behavior on x {
                             NumberAnimation { duration: Motion.ms(Motion.snapMs, Kirigami.Units.longDuration); easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.snap }
@@ -1342,6 +1357,7 @@ PlasmoidItem {
                     Layout.fillHeight: true
                     visible: root.cfg.showApps
                     tasks: tasksLoader.item
+                    onSideScroll: dx => { if (dock.scrollable) scroller.scrollBy(-dx); }
                     magnify: root.cfg.appMagnify
                     collapsed: root.cfg.appsCollapsed
                     onCollapseToggled: value => Plasmoid.configuration.appsCollapsed = value

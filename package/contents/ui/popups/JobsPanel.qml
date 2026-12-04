@@ -57,14 +57,14 @@ ColumnLayout {
         spacing: Kirigami.Units.smallSpacing
         leftMargin: Kirigami.Units.largeSpacing
         rightMargin: Kirigami.Units.largeSpacing
-        model: panel.jobs
+        // Row count only, so a refresh updates rows in place instead of rebuilding them.
+        model: panel.service.jobsSnapshot.length
 
         delegate: ColumnLayout {
             id: job
 
             required property int index
-            required property var model
-            readonly property var m: job.model ? job.model : ({})
+            readonly property var m: panel.service.jobsSnapshot[job.index] ?? ({})
             readonly property int jobState: m?.jobState ?? NotificationManager.Notifications.JobStateRunning
             readonly property bool running: jobState === NotificationManager.Notifications.JobStateRunning
             readonly property bool suspended: jobState === NotificationManager.Notifications.JobStateSuspended
@@ -74,7 +74,7 @@ ColumnLayout {
             spacing: Kirigami.Units.smallSpacing / 2
 
             // Details the sender reports: sizes, speed, file counts and the two description lines.
-            readonly property var d: m?.jobDetails ?? null
+            readonly property var d: m
             readonly property real speed: d?.speed ?? 0
             readonly property real doneBytes: d?.processedBytes ?? 0
             readonly property real allBytes: d?.totalBytes ?? 0
@@ -92,8 +92,7 @@ ColumnLayout {
 
             // Tapping the app icon or title opens the job's destination folder.
             function openApp() {
-                const dest = job.d?.effectiveDestUrl || job.d?.destUrl;
-                panel.applet.openJob(dest ? dest.toString() : "", job.m?.desktopEntry);
+                panel.applet.openJob(job.m?.dest ?? "", job.m?.desktopEntry);
                 panel.applet.dockItem.hide();
             }
 
@@ -126,11 +125,7 @@ ColumnLayout {
                     PlasmaComponents.ToolTip.text: text
                     PlasmaComponents.ToolTip.visible: hovered
                     onClicked: {
-                        const idx = panel.jobs.index(job.index, 0);
-                        if (job.suspended)
-                            panel.jobs.resumeJob(idx);
-                        else
-                            panel.jobs.suspendJob(idx);
+                        panel.service.jobAction(job.m.id, job.suspended ? "resume" : "suspend");
                     }
                 }
                 PlasmaComponents.ToolButton {
@@ -140,7 +135,7 @@ ColumnLayout {
                     display: QQC2.AbstractButton.IconOnly
                     PlasmaComponents.ToolTip.text: text
                     PlasmaComponents.ToolTip.visible: hovered
-                    onClicked: panel.jobs.close(panel.jobs.index(job.index, 0))
+                    onClicked: panel.service.jobAction(job.m.id, "close")
                 }
                 PlasmaComponents.ToolButton {
                     visible: !job.stopped && (job.m?.killable ?? false)
@@ -149,7 +144,7 @@ ColumnLayout {
                     display: QQC2.AbstractButton.IconOnly
                     PlasmaComponents.ToolTip.text: text
                     PlasmaComponents.ToolTip.visible: hovered
-                    onClicked: panel.jobs.killJob(panel.jobs.index(job.index, 0))
+                    onClicked: panel.service.jobAction(job.m.id, "kill")
                 }
             }
 
@@ -180,8 +175,8 @@ ColumnLayout {
             // The sender's own lines, usually From and To.
             Repeater {
                 model: [
-                    { label: job.d?.descriptionLabel1 ?? "", value: job.d?.descriptionValue1 ?? "" },
-                    { label: job.d?.descriptionLabel2 ?? "", value: job.d?.descriptionValue2 ?? "" }
+                    { label: job.d?.label1 ?? "", value: job.d?.value1 ?? "" },
+                    { label: job.d?.label2 ?? "", value: job.d?.value2 ?? "" }
                 ].filter(r => r.value !== "")
 
                 delegate: PlasmaComponents.Label {

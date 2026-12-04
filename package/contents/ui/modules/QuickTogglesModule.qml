@@ -24,6 +24,8 @@ Tile {
     // Screen edge the dock sits on, so the flyout opens away from it.
     property int edge: PlasmaCore.Types.BottomEdge
 
+    padding: Math.round(height * 0.165)
+
     readonly property bool strip: layoutStyle === "strip"
     readonly property bool flyoutOpen: flyout.visible
 
@@ -32,7 +34,7 @@ Tile {
     signal moreRequested()
 
     readonly property real inner: height - padding * 2
-    readonly property real iconSize: Math.round(inner * 0.56)
+    readonly property real iconSize: Math.round(inner * 0.52)
     // System blue from docs/STYLE.md; the "on" look stays blue whatever the theme accent is.
     // The dock accent picked in settings, else the system blue.
     readonly property color accent: DockAccent.color
@@ -65,15 +67,15 @@ Tile {
     }
 
     function fillFor(on) {
-        return on ? Qt.alpha(accent, 0.2) : Qt.alpha(Kirigami.Theme.textColor, 0.12);
+        return on ? Qt.alpha(accent, 0.88) : (darkTheme ? Qt.alpha(Kirigami.Theme.textColor, 0.20) : Qt.alpha("white", 0.55));
     }
 
     function borderFor(on) {
-        return on ? accent : "transparent";
+        return on ? Qt.alpha(Qt.darker(accent, 1.25), 0.9) : Qt.alpha(Kirigami.Theme.textColor, darkTheme ? 0.20 : 0.16);
     }
 
     function inkFor(on) {
-        return on ? accent : Kirigami.Theme.textColor;
+        return on ? "white" : Kirigami.Theme.textColor;
     }
 
     // Press feedback shared by every button in the row.
@@ -120,7 +122,7 @@ Tile {
                 source: qt.iconUrl(entry.icon || "grid")
                 isMask: true
                 color: entry.on ? qt.accent : Kirigami.Theme.textColor
-                opacity: entry.on ? 1 : 0.42
+                opacity: entry.on ? 1 : 0.6
 
                 Behavior on opacity {
                     NumberAnimation { duration: 120 }
@@ -134,7 +136,7 @@ Tile {
         visible: !qt.strip
         anchors.centerIn: parent
         height: qt.inner
-        spacing: qt.inner * 0.2
+        spacing: Math.round(qt.inner * 0.16)
 
         // Count-based model: delegates are kept across polls and only re-read `item`.
         Repeater {
@@ -147,14 +149,14 @@ Tile {
                 readonly property bool on: !!item.on
                 readonly property bool detail: !!item.detail
                 readonly property color ink: qt.inkFor(on)
+                readonly property real inkOpacity: item.available ? 1 : 0.5
 
                 width: detail ? main.width + divider.width + chevron.width : qt.inner
                 height: qt.inner
                 radius: height / 2
                 color: qt.fillFor(on)
-                border.width: on ? 2 : 0
+                border.width: 1
                 border.color: qt.borderFor(on)
-                opacity: item.available ? 1 : 0.4
 
                 Behavior on color {
                     ColorAnimation { duration: 120; easing.type: Easing.OutCubic }
@@ -162,7 +164,7 @@ Tile {
 
                 PressButton {
                     id: main
-                    width: pill.detail ? Math.round(qt.inner * 1.12) : qt.inner
+                    width: pill.detail ? Math.round(qt.inner * 1.4) : qt.inner
                     height: qt.inner
                     enabled: !!pill.item.available
                     onClicked: qt.toggled(pill.item.key)
@@ -177,6 +179,7 @@ Tile {
                             source: qt.iconUrl(pill.item.icon || "grid")
                             isMask: true
                             color: pill.ink
+                            opacity: pill.inkOpacity
                         }
                     }
 
@@ -193,15 +196,15 @@ Tile {
                     x: main.width
                     anchors.verticalCenter: parent.verticalCenter
                     width: pill.detail ? 1 : 0
-                    height: qt.inner * 0.46
-                    color: pill.on ? Qt.alpha(qt.accent, 0.5) : Qt.alpha(Kirigami.Theme.textColor, 0.2)
+                    height: qt.inner * 0.5
+                    color: pill.on ? Qt.alpha("white", 0.45) : Qt.alpha(Kirigami.Theme.textColor, 0.35)
                 }
 
                 PressButton {
                     id: chevron
                     visible: pill.detail
                     x: main.width + divider.width
-                    width: pill.detail ? Math.round(qt.inner * 0.78) : 0
+                    width: pill.detail ? Math.round(qt.inner * 1.02) : 0
                     height: qt.inner
                     enabled: !!pill.item.available
                     onClicked: qt.openFlyout(pill.item.key === "wifi" ? "wifi" : "bluetooth")
@@ -210,12 +213,12 @@ Tile {
                         Kirigami.Icon {
                             anchors.centerIn: parent
                             anchors.horizontalCenterOffset: -qt.inner * 0.04
-                            width: Math.round(qt.inner * 0.36)
+                            width: Math.round(qt.inner * 0.4)
                             height: width
                             source: qt.iconUrl("chevron-right")
                             isMask: true
                             color: pill.ink
-                            opacity: 0.85
+                            opacity: pill.inkOpacity
                         }
                     }
 
@@ -236,9 +239,9 @@ Tile {
 
             background: Rectangle {
                 radius: qt.inner * 0.3
-                color: qt.fillFor(true)
-                border.width: 2
-                border.color: qt.accent
+                color: qt.fillFor(false)
+                border.width: 1
+                border.color: qt.borderFor(false)
             }
 
             contentItem: Item {
@@ -248,7 +251,7 @@ Tile {
                     height: qt.iconSize
                     source: qt.iconUrl("grid")
                     isMask: true
-                    color: qt.accent
+                    color: Kirigami.Theme.textColor
                 }
             }
 

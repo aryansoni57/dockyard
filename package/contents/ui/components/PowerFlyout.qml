@@ -50,7 +50,9 @@ PlasmaCore.Dialog {
         "performance": i18n("Performance")
     })
     readonly property string statusText: {
-        const base = charging ? i18n("Charging") : (state === "fully-charged" || percent >= 100 ? i18n("Fully Charged") : i18n("Discharging"));
+        // upower's state is authoritative; the dock's charge-rate sensor lags and reads 0 near full.
+        const isCharging = state !== "" ? (state === "charging" || state === "pending-charge") : charging;
+        const base = isCharging ? i18n("Charging") : (state === "fully-charged" || percent >= 100 ? i18n("Fully Charged") : i18n("Discharging"));
         return timeLeft !== "" ? base + " · " + timeLeft : base;
     }
 

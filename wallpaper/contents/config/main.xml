@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+  <group name="General">
+    <entry name="Type" type="String"><default>aurora</default></entry>
+    <entry name="Speed" type="Int"><default>100</default></entry>
+    <entry name="Density" type="Int"><default>-1</default></entry>
+    <entry name="Accent" type="String"><default></default></entry>
+    <entry name="FpsCap" type="Int"><default>30</default></entry>
+    <entry name="Base" type="Color"><default>#0b1020</default></entry>
+    <entry name="Flow1" type="Color"><default>#0A84FF</default></entry>
+    <entry name="Flow2" type="Color"><default>#5E5CE6</default></entry>
+    <entry name="Flow3" type="Color"><default>#64D2FF</default></entry>
+    <entry name="Picture" type="String"><default></default></entry>
+    <entry name="Animate" type="Bool"><default>true</default></entry>
+    <entry name="PauseBehind" type="Bool"><default>true</default></entry>
+  </group>
+</kcfg>

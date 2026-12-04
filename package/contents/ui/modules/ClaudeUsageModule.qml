@@ -11,7 +11,7 @@ Tile {
     id: root
 
     property bool active
-    property int intervalSeconds: 120
+    property int intervalSeconds: 300
 
     property bool ok: false
     property string error: ""
@@ -118,13 +118,14 @@ Tile {
             suffix: "%"
             label: "5h"
             accent: root.five ? root.heat(root.five.used) : root.claude
-            opacity: root.ok || root.hasData ? 1 : 0.55
+            opacity: root.ok ? 1 : 0.5
         }
 
         ColumnLayout {
             Layout.fillWidth: true
             Layout.alignment: Qt.AlignVCenter
             spacing: root.inner * 0.14
+            opacity: root.ok ? 1 : 0.5
 
             Repeater {
                 model: [

@@ -3,9 +3,9 @@
 
 Asks Anthropic's usage endpoint (the one Claude Code's /usage uses) with the OAuth token
 Claude Code keeps in ~/.claude/.credentials.json. The endpoint is unofficial and may change.
-The token is read per run and never written anywhere. Results are cached for 90 s so a
-short refresh interval cannot hammer the endpoint (it answers 429 when asked too often);
-if a request fails, the last cached numbers are returned with an "error" reason.
+The token is read per run and never written anywhere. Results are cached for 5 min, and after a 429 no request is sent until its Retry-After has passed
+(asking again earlier only extends the block). If a request fails, the last cached numbers
+are returned with an "error" reason.
 
 usage: claude-usage.py [--force]
 Output: {"ok": bool, "five": {"used": 0-100, "resetsAt": iso|""}, "week": {...},
@@ -15,7 +15,7 @@ import json, os, sys, time, urllib.request, urllib.error
 from datetime import datetime, timezone
 
 URL = "https://api.anthropic.com/api/oauth/usage"
-TTL = 90
+TTL = 300
 CRED = os.environ.get("CLAUDE_CREDENTIALS_PATH") or os.path.expanduser("~/.claude/.credentials.json")
 CACHE_DIR = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "dockyard")
 CACHE = os.path.join(CACHE_DIR, "claude-usage.json")
@@ -103,6 +103,8 @@ def main():
     cached = load_cache()
     if cached and not force and time.time() - cached.get("at", 0) < TTL:
         emit(cached, True)
+    if cached and cached.get("retryAt", 0) > time.time():
+        emit(cached, False, "rate_limited")
     try:
         tok = token()
         if not tok:
@@ -122,6 +124,13 @@ def main():
     except PermissionError as e:
         err = str(e)
     except urllib.error.HTTPError as e:
+        if e.code == 429:
+            try:
+                wait = max(60, int(e.headers.get("Retry-After", "300")))
+            except ValueError:
+                wait = 300
+            cached = dict(cached or {}, retryAt=time.time() + wait + 5)
+            save_cache(cached)
         err = "rate_limited" if e.code == 429 else "auth_expired" if e.code in (401, 403) else "server_error"
     except (urllib.error.URLError, OSError, TimeoutError):
         err = "network"

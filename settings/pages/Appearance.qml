@@ -22,9 +22,28 @@ Sheet {
         SettingRow {
             iconName: "auto"
             label: "Sync with system theme"
-            caption: Theme.sync ? "This app follows the system's dark or light scheme and accent colour. Change them in System Settings." : "Choose this app's mode and accent colour below."
+            caption: Theme.sync
+                ? "This app follows the system's style, dark or light scheme and accent colour. Change them in System Settings."
+                : "Choose this app's style, mode and accent colour below."
             last: true
             Toggle { checked: Theme.sync; Accessible.name: "Sync with system theme"; onToggled: Theme.setSync(checked) }
+        }
+    }
+
+    // ---- Style: the Dockyard glass look or a flat Breeze look in the system's colours ----
+    Card {
+        title: "Style"
+        description: Theme.sync
+            ? "Locked while synced with the system theme: Dockyard with a Dockyard colour scheme, Breeze with any other."
+            : "Dockyard draws glass and a ribbon backdrop. Breeze is flat and uses the system's colour scheme."
+        enabled: !Theme.sync
+        opacity: Theme.sync ? 0.5 : 1
+        padded: true
+        Segmented {
+            Accessible.name: "Style"
+            model: [{ t: "Dockyard", i: "mark" }, { t: "Breeze", i: "windows" }]
+            currentIndex: Theme.breeze ? 1 : 0
+            onPicked: (i) => Theme.setStyle(["dockyard", "breeze"][i])
         }
     }
 
@@ -191,14 +210,28 @@ Sheet {
                     background: Item {
                         Rectangle {
                             id: pv
-                            width: parent.width; height: 92; radius: 12
+                            width: parent.width; height: 92; radius: 12; clip: true
                             border.width: tile.sel ? 2 : 1
                             border.color: tile.sel ? Theme.accent : Theme.line
                             gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: tile.modelData.c0 } GradientStop { position: 1; color: tile.modelData.c1 } }
-                            Rectangle { x: 16; y: 12; width: parent.width * 0.55; height: 46; radius: 6; color: tile.modelData.win; opacity: 0.94
-                                Rectangle { x: 6; y: 6; width: 20; height: 3; radius: 1.5; color: tile.modelData.bar } }
-                            Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: 70; width: parent.width * 0.6; height: 12; radius: 6; color: tile.modelData.win; opacity: 0.88
-                                Row { anchors.centerIn: parent; spacing: 4; Repeater { model: 4; Rectangle { width: 5; height: 5; radius: 1.5; color: tile.modelData.bar; opacity: 0.8 } } } }
+                            // the backdrop's diagonal ribbon
+                            Rectangle { x: pv.width * 0.6; y: -24; width: pv.width * 0.8; height: 44; rotation: -18; color: tile.modelData.bar; opacity: 0.16 }
+                            // a window with a title bar, its buttons and text lines
+                            Rectangle { x: 14; y: 12; width: pv.width * 0.52; height: 50; radius: 7; color: tile.modelData.win; clip: true
+                                Rectangle { width: parent.width; height: 13; color: tile.modelData.bar; opacity: 0.22 }
+                                Row { x: 7; y: 4; spacing: 3; Repeater { model: 3; Rectangle { width: 4; height: 4; radius: 2; color: tile.modelData.bar; opacity: 0.85 } } }
+                                Rectangle { x: 8; y: 20; width: parent.width * 0.5; height: 3; radius: 1.5; color: tile.modelData.bar }
+                                Rectangle { x: 8; y: 28; width: parent.width * 0.7; height: 3; radius: 1.5; color: tile.modelData.bar; opacity: 0.35 }
+                                Rectangle { x: 8; y: 36; width: parent.width * 0.4; height: 3; radius: 1.5; color: tile.modelData.bar; opacity: 0.35 }
+                            }
+                            // a second, smaller window
+                            Rectangle { x: pv.width * 0.66; y: 30; width: pv.width * 0.24; height: 30; radius: 6; color: tile.modelData.win; opacity: 0.8
+                                Rectangle { x: 6; y: 7; width: parent.width - 12; height: 3; radius: 1.5; color: tile.modelData.bar; opacity: 0.6 }
+                                Rectangle { x: 6; y: 14; width: parent.width * 0.6; height: 3; radius: 1.5; color: tile.modelData.bar; opacity: 0.3 }
+                            }
+                            // the dock
+                            Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: 70; width: pv.width * 0.6; height: 14; radius: 7; color: tile.modelData.win; opacity: 0.92
+                                Row { anchors.centerIn: parent; spacing: 4; Repeater { model: 5; Rectangle { width: 6; height: 6; radius: 2; color: tile.modelData.bar; opacity: index === 0 ? 1 : 0.7 } } } }
                             Rectangle {
                                 visible: tile.sel
                                 anchors { right: parent.right; top: parent.top; margins: 8 }

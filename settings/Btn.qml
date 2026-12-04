@@ -12,7 +12,7 @@ QQC2.Button {
     property string iconName: ""
     readonly property string kind: primary ? "primary" : danger ? "danger" : quiet ? "quiet" : "secondary"
     readonly property color fg: kind === "primary" ? Theme.accentFg : kind === "danger" ? Theme.bad : Theme.ink
-    implicitHeight: small ? 28 : 34
+    implicitHeight: Theme.breeze ? (small ? 26 : 30) : (small ? 28 : 34)
     implicitWidth: Math.max(small ? 56 : 72, implicitContentWidth + leftPadding + rightPadding)
     leftPadding: iconName !== "" && text !== "" ? (small ? 9 : 11) : (small ? 11 : 15)
     rightPadding: small ? 11 : 15
@@ -39,10 +39,17 @@ QQC2.Button {
             if (b.kind === "primary") return b.down ? Qt.darker(Theme.accent, 1.15) : (b.hovered ? Qt.lighter(Theme.accent, 1.07) : Theme.accent);
             if (b.kind === "danger") return b.down ? Theme.a(Theme.bad, 0.24) : (b.hovered ? Theme.a(Theme.bad, 0.18) : Theme.badSoft);
             if (b.kind === "quiet") return b.down ? Theme.press : (b.hovered ? Theme.hover : "transparent");
+            if (Theme.breeze) return b.down ? Theme.press : (b.hovered ? Theme.bBtnHover : Theme.well);
             return b.down ? Theme.press : (b.hovered ? Theme.cardHi : Theme.well);
         }
-        border.width: b.kind === "secondary" ? 1 : 0
-        border.color: Theme.wellRim
+        // Breeze: every button but the quiet one has a 1 px frame, blue under the pointer.
+        border.width: Theme.breeze ? (b.kind === "quiet" ? 0 : 1) : (b.kind === "secondary" ? 1 : 0)
+        border.color: {
+            if (!Theme.breeze) return Theme.wellRim;
+            if (b.kind === "primary") return b.down ? Qt.darker(Theme.accent, 1.15) : Theme.accent;
+            if (b.kind === "danger") return b.hovered ? Theme.bad : Theme.a(Theme.bad, 0.45);
+            return b.hovered && b.enabled ? Theme.accent : Theme.wellRim;
+        }
         Behavior on color { ColorAnimation { duration: Theme.fast } }
         FocusRing { shown: b.visualFocus; round: Theme.rCtl }
     }

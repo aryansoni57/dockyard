@@ -11,7 +11,7 @@ Rectangle {
     id: tile
 
     readonly property bool darkTheme: Kirigami.Theme.textColor.hslLightness > 0.5
-    readonly property real padding: Math.round(height * 0.14)
+    property real padding: Math.round(height * 0.14)
 
     // Shown as a tooltip while hovered (and not being dragged).
     property string hoverName
@@ -102,6 +102,9 @@ Rectangle {
         visible: hover.hovered && tile.hoverName !== "" && tile.opacity === 1
         text: tile.hoverName
         delay: Kirigami.Units.toolTipDelay
+        // Above the tile, so it never sits under the pointer and swallows the click.
+        x: Math.round((tile.width - width) / 2)
+        y: -implicitHeight - Kirigami.Units.smallSpacing
     }
 
     HoverHandler {

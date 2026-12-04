@@ -302,9 +302,8 @@ Item {
         const pl = applet.mediaPlayer;
         if (!pl)
             return;
-        if (pl.canRaise && typeof pl.Raise === "function")
-            pl.Raise();
-        else if (applet.spotifyPlayer === pl || String(pl.identity).toLowerCase() === "spotify")
+        if (!applet.raisePlayer(pl)
+                && (applet.spotifyPlayer === pl || String(pl.identity).toLowerCase() === "spotify"))
             applet.launch("spotify-launcher");
         panel.closeRequested();
     }

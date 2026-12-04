@@ -44,15 +44,15 @@ fun refresh() {
     logo.SetOpacity(ease_out(lp));
 
     for (i = 0; i < 3; i++) {
-        local = t - (0.3 + i * 0.35);
-        if (local < 0) {
+        lt = t - (0.3 + i * 0.35);
+        if (lt < 0) {
             ring[i].SetOpacity(0);
         } else {
-            local = local - Math.Int(local / PERIOD) * PERIOD;
-            if (local >= ANIM) {
+            lt = lt - Math.Int(lt / PERIOD) * PERIOD;
+            if (lt >= ANIM) {
                 ring[i].SetOpacity(0);
             } else {
-                p = local / ANIM;
+                p = lt / ANIM;
                 k = 0.4 + 3.0 * ease_out(p);               # 0.4 -> 3.4 of 120px
                 px = Math.Int(120 * k * unit);
                 if (px < 2) px = 2;

@@ -70,6 +70,13 @@ Item {
     // The popup window already pads its edges, so toasts sit tighter than history rows.
     implicitHeight: content.implicitHeight + Kirigami.Units.smallSpacing * (popup ? 2 : 3)
 
+    function sendReply(field) {
+        const text = field.text.trim();
+        if (text === "")
+            return;
+        notifications.reply(notifications.index(row, 0), text, NotificationManager.Notifications.Close);
+        field.text = "";
+    }
     function currentIdx() {
         return notifications.index(row, 0);
     }
@@ -314,6 +321,27 @@ Item {
                 Layout.alignment: Qt.AlignTop
                 Layout.preferredWidth: Kirigami.Units.iconSizes.large
                 Layout.preferredHeight: Kirigami.Units.iconSizes.large
+            }
+        }
+
+        // Inline reply for apps that offer one (chat apps, KDE Connect).
+        RowLayout {
+            Layout.fillWidth: true
+            // Toast windows never take focus, so the field could not be typed into there.
+            visible: !!card.m?.hasReplyAction && !card.popup
+            spacing: Kirigami.Units.smallSpacing
+
+            PlasmaComponents.TextField {
+                id: replyField
+                Layout.fillWidth: true
+                placeholderText: card.m?.replyPlaceholderText || card.m?.replyActionLabel || i18n("Reply")
+                onAccepted: card.sendReply(replyField)
+            }
+            PlasmaComponents.Button {
+                icon.name: card.m?.replySubmitButtonIconName || "mail-reply-sender"
+                text: card.m?.replySubmitButtonText || i18n("Send")
+                enabled: replyField.text.trim() !== ""
+                onClicked: card.sendReply(replyField)
             }
         }
 

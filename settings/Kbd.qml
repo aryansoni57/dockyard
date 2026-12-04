@@ -6,7 +6,7 @@ Rectangle {
     property string text
     implicitWidth: t.implicitWidth + 10
     implicitHeight: 20
-    radius: 5
+    radius: Theme.breeze ? 3 : 5
     color: "transparent"
     border.width: 1
     border.color: Theme.a(Theme.ink, Theme.dark ? 0.14 : 0.16)

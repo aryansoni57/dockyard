@@ -1,0 +1,15 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [{ "Name": "aryansoni57" }],
+        "Category": "Weather",
+        "Description": "A small, clean weather readout: icon, big temperature, condition and today's high and low. Data from Open-Meteo, no API key.",
+        "Icon": "weather-few-clouds",
+        "Id": "dev.aryan.dockyard.weather",
+        "License": "GPL-2.0-or-later",
+        "Name": "Dockyard Weather",
+        "Version": "0.1.0",
+        "Website": "https://github.com/aryansoni57/dockyard"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

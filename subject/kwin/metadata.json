@@ -1,0 +1,12 @@
+{
+    "KPackageStructure": "KWin/Script",
+    "KPlugin": {
+        "Authors": [{ "Name": "aryansoni57" }],
+        "Description": "Keeps the Dockyard Subject overlay windows above the desktop, below normal windows, and sized to their screen.",
+        "Id": "dev.aryan.dockyard.subject",
+        "License": "GPL-2.0-or-later",
+        "Name": "Dockyard Subject",
+        "Version": "0.1.0"
+    },
+    "X-Plasma-API": "javascript"
+}

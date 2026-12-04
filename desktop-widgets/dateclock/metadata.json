@@ -1,0 +1,15 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [{ "Name": "aryansoni57" }],
+        "Category": "Date and Time",
+        "Description": "A huge gradient day number with the month, weekday and time, in the style of the Ageo Rainmeter skin.",
+        "Icon": "preferences-system-time",
+        "Id": "dev.aryan.dockyard.dateclock",
+        "License": "GPL-2.0-or-later",
+        "Name": "Dockyard Date",
+        "Version": "0.1.0",
+        "Website": "https://github.com/aryansoni57/dockyard"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

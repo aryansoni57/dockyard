@@ -129,28 +129,32 @@ Item {
         Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.line }
 
         // ---- Module area. Kirigami palette follows our theme so the module matches. ----
+        // Breeze on the system scheme: no overrides (undefined resets them), so the module keeps the
+        // stock look from the app palette, which then holds the system scheme (see syncScheme).
         Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.leftMargin: 6
-            Layout.rightMargin: 6
-            Layout.bottomMargin: pg.footer ? 0 : 6
+            // Dockyard keeps the module off the deck's rounded edge; Breeze runs it edge to edge.
+            Layout.leftMargin: Theme.breeze ? 0 : 6
+            Layout.rightMargin: Theme.breeze ? 0 : 6
+            Layout.bottomMargin: pg.footer || Theme.breeze ? 0 : 6
             clip: true
 
             Item {
                 id: themed
+                readonly property bool stock: Theme.breeze && Theme.sysMatch
                 anchors.fill: parent
-                Kirigami.Theme.inherit: false
-                Kirigami.Theme.colorSet: Kirigami.Theme.View
-                Kirigami.Theme.backgroundColor: Theme.deck
-                Kirigami.Theme.alternateBackgroundColor: Theme.card
-                Kirigami.Theme.textColor: Theme.ink
-                Kirigami.Theme.disabledTextColor: Theme.ink3
-                Kirigami.Theme.highlightColor: Theme.accent
-                Kirigami.Theme.highlightedTextColor: Theme.accentFg
-                Kirigami.Theme.linkColor: Theme.accentInk
-                Kirigami.Theme.focusColor: Theme.accent
-                Kirigami.Theme.hoverColor: Theme.accent
+                Kirigami.Theme.inherit: stock
+                Kirigami.Theme.colorSet: stock ? Kirigami.Theme.Window : Kirigami.Theme.View
+                Kirigami.Theme.backgroundColor: stock ? undefined : Theme.deck
+                Kirigami.Theme.alternateBackgroundColor: stock ? undefined : Theme.card
+                Kirigami.Theme.textColor: stock ? undefined : Theme.ink
+                Kirigami.Theme.disabledTextColor: stock ? undefined : Theme.ink3
+                Kirigami.Theme.highlightColor: stock ? undefined : Theme.accent
+                Kirigami.Theme.highlightedTextColor: stock ? undefined : Theme.accentFg
+                Kirigami.Theme.linkColor: stock ? undefined : Theme.accentInk
+                Kirigami.Theme.focusColor: stock ? undefined : Theme.accent
+                Kirigami.Theme.hoverColor: stock ? undefined : Theme.accent
 
                 KcmHost {
                     id: host
@@ -214,8 +218,8 @@ Item {
             Layout.fillWidth: true
             Layout.preferredHeight: 62
             color: pg.dirty ? Theme.a(Theme.accent, Theme.dark ? 0.09 : 0.06) : "transparent"
-            bottomLeftRadius: Theme.rDeck - 1
-            bottomRightRadius: Theme.rDeck - 1
+            bottomLeftRadius: Math.max(0, Theme.rDeck - 1)
+            bottomRightRadius: Math.max(0, Theme.rDeck - 1)
             Behavior on color { ColorAnimation { duration: Theme.dur } }
             Rectangle { anchors { left: parent.left; right: parent.right; top: parent.top } height: 1; color: pg.dirty ? Theme.accentLine : Theme.line; Behavior on color { ColorAnimation { duration: Theme.dur } } }
             RowLayout {

@@ -24,10 +24,10 @@ QQC2.AbstractButton {
     background: Rectangle {
         anchors.fill: parent
         anchors.margins: 4
-        radius: Theme.rCard - 4
+        radius: Math.max(0, Theme.rCard - 4)
         color: r.clickable && r.down ? Theme.press : (r.clickable && r.hovered ? Theme.hover : "transparent")
         Behavior on color { ColorAnimation { duration: Theme.fast } }
-        FocusRing { shown: r.visualFocus; round: Theme.rCard - 4; anchors.margins: -1 }
+        FocusRing { shown: r.visualFocus; round: Math.max(0, Theme.rCard - 4); anchors.margins: -1 }
     }
     contentItem: Item {}
     RowLayout {

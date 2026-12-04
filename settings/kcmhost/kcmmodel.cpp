@@ -252,7 +252,23 @@ void KcmModel::applyScheme(const QVariantMap &t)
     auto col = [&](const char *k) { return t.value(QString::fromLatin1(k)).value<QColor>(); };
     const QString path = schemePath();
     QDir().mkpath(QFileInfo(path).absolutePath());
-    {
+    if (t.value(QStringLiteral("system")).toBool()) {
+        // Breeze skin: hand the modules the system scheme as it is. Start from an empty file so
+        // groups the system scheme does not set fall back to KDE's defaults, not to our tokens.
+        KConfig cfg(path, KConfig::SimpleConfig);
+        for (const QString &g : cfg.groupList())
+            cfg.deleteGroup(g);
+        KConfig sys(QStringLiteral("kdeglobals"));
+        for (const QString &g : sys.groupList()) {
+            const bool colours = g.startsWith(QLatin1String("Colors:"))
+                || g.startsWith(QLatin1String("ColorEffects:"))
+                || g == QLatin1String("WM");
+            if (colours)
+                sys.group(g).copyTo(&cfg);
+        }
+        cfg.group(QStringLiteral("General")).writeEntry("ColorScheme", QStringLiteral("DockyardSettings"));
+        cfg.sync();
+    } else {
         KConfig cfg(path, KConfig::SimpleConfig);
         auto set = [&](const QString &grp, const QColor &bg, const QColor &alt, const QColor &fg, const QColor &dim) {
             KConfigGroup g = cfg.group(QStringLiteral("Colors:") + grp);
@@ -264,7 +280,9 @@ void KcmModel::applyScheme(const QVariantMap &t)
             g.writeEntry("DecorationFocus", col("accent")); g.writeEntry("DecorationHover", col("accent"));
         };
         const QColor paper = col("paper"), alt = col("paperAlt"), ink = col("ink"), dim = col("ink2"), btn = col("field");
-        set(QStringLiteral("View"), paper, alt, ink, dim);
+        const QColor view = t.contains(QStringLiteral("view")) ? col("view") : paper;
+        const QColor viewAlt = t.contains(QStringLiteral("viewAlt")) ? col("viewAlt") : alt;
+        set(QStringLiteral("View"), view, viewAlt, ink, dim);
         set(QStringLiteral("Window"), paper, alt, ink, dim);
         set(QStringLiteral("Button"), btn, alt, ink, dim);
         set(QStringLiteral("Tooltip"), paper, alt, ink, dim);

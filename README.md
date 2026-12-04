@@ -39,7 +39,8 @@ One script installs the dock, the glass Plasma themes, the Dockyard look (froste
 and the Settings app:
 
 ```bash
-./setup.sh            # night look; ./setup.sh --day for the Day look
+./setup.sh            # asks what to install: space toggles, up/down moves, enter continues
+./setup.sh --yes      # no questions, the defaults; ./setup.sh --day for the Day look
 ./setup.sh --check    # only check dependencies
 ```
 

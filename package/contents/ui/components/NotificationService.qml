@@ -49,6 +49,10 @@ Item {
     property string jobDestUrl: ""
     // True when every job in the model has ended: the pill stays up for a while, saying so.
     property bool jobsDone: false
+    // Plain copy of every job row, rebuilt when the model signals. The jobs popup reads this,
+    // never the live model: reading roles while delegates are created crashed plasmashell
+    // (libnotificationmanager Job::summary on a stale row) after bursts of short jobs.
+    property var jobsSnapshot: []
 
     // Destination folder a job reports, as a URL string, or "".
     function destOf(idx) {
@@ -136,6 +140,47 @@ Item {
             jobsModel.close(idx);
     }
 
+    function snapshotOf(idx) {
+        const N = NotificationManager.Notifications;
+        const d = jobsModel.data(idx, N.JobDetailsRole);
+        const num = v => Number(v) || 0;
+        const str = v => v === undefined || v === null ? "" : String(v);
+        const dest = d ? (d.effectiveDestUrl || d.destUrl) : "";
+        return {
+            id: jobsModel.data(idx, N.IdRole),
+            jobState: jobsModel.data(idx, N.JobStateRole),
+            summary: str(jobsModel.data(idx, N.SummaryRole)),
+            applicationName: str(jobsModel.data(idx, N.ApplicationNameRole)),
+            applicationIconName: str(jobsModel.data(idx, N.ApplicationIconNameRole)),
+            desktopEntry: str(jobsModel.data(idx, N.DesktopEntryRole)),
+            percentage: num(jobsModel.data(idx, N.PercentageRole)),
+            killable: !!jobsModel.data(idx, N.KillableRole),
+            suspendable: !!jobsModel.data(idx, N.SuspendableRole),
+            dest: dest ? dest.toString() : "",
+            speed: d ? num(d.speed) : 0,
+            processedBytes: d ? num(d.processedBytes) : 0,
+            totalBytes: d ? num(d.totalBytes) : 0,
+            processedFiles: d ? num(d.processedFiles) : 0,
+            totalFiles: d ? num(d.totalFiles) : 0,
+            processedItems: d ? num(d.processedItems) : 0,
+            totalItems: d ? num(d.totalItems) : 0,
+            label1: d ? str(d.descriptionLabel1) : "",
+            value1: d ? str(d.descriptionValue1) : "",
+            label2: d ? str(d.descriptionLabel2) : "",
+            value2: d ? str(d.descriptionValue2) : ""
+        };
+    }
+    // Progress updates arrive many times a second (KDE Connect receives); coalesce them so
+    // the model is read at most a few times a second. Every read wraps a JobDetails object.
+    function scheduleRefresh() {
+        if (!refreshTimer.running)
+            refreshTimer.start();
+    }
+    Timer {
+        id: refreshTimer
+        interval: 300
+        onTriggered: service.refreshJobs()
+    }
     function refreshJobs() {
         const N = NotificationManager.Notifications;
         let active = 0;
@@ -146,8 +191,11 @@ Item {
         let dest = "";
         // Fall back to the first finished job when none is running, so the pill keeps its look.
         let fallbackIdx = null;
+        const snap = [];
         for (let i = 0; i < jobsModel.count; ++i) {
             const idx = jobsModel.index(i, 0);
+            const sn = snapshotOf(idx);
+            snap.push(sn);
             if (jobsModel.data(idx, N.JobStateRole) === N.JobStateStopped) {
                 ++finished;
                 if (fallbackIdx === null)
@@ -158,7 +206,7 @@ Item {
                 icon = String(jobsModel.data(idx, N.ApplicationIconNameRole) || "") || "document-save";
                 title = String(jobsModel.data(idx, N.SummaryRole) || jobsModel.data(idx, N.ApplicationNameRole) || "");
                 entry = String(jobsModel.data(idx, N.DesktopEntryRole) || "");
-                dest = destOf(idx);
+                dest = sn.dest;
             }
             ++active;
         }
@@ -166,8 +214,9 @@ Item {
             icon = String(jobsModel.data(fallbackIdx, N.ApplicationIconNameRole) || "") || "document-save";
             title = String(jobsModel.data(fallbackIdx, N.SummaryRole) || jobsModel.data(fallbackIdx, N.ApplicationNameRole) || "");
             entry = String(jobsModel.data(fallbackIdx, N.DesktopEntryRole) || "");
-            dest = destOf(fallbackIdx);
+            dest = snap.length > fallbackIdx.row ? snap[fallbackIdx.row].dest : "";
         }
+        jobsSnapshot = snap;
         activeJobCount = active;
         jobsDone = active === 0 && finished > 0;
         jobIcon = icon;
@@ -201,9 +250,9 @@ Item {
     Component.onCompleted: refreshJobs()
     Connections {
         target: jobsModel
-        function onCountChanged() { service.refreshJobs(); }
-        function onDataChanged() { service.refreshJobs(); }
-        function onModelReset() { service.refreshJobs(); }
+        function onCountChanged() { service.scheduleRefresh(); }
+        function onDataChanged() { service.scheduleRefresh(); }
+        function onModelReset() { service.scheduleRefresh(); }
     }
 
     property date clock: new Date()

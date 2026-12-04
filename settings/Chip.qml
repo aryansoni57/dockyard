@@ -13,7 +13,7 @@ Rectangle {
     implicitHeight: box
     width: box
     height: box
-    radius: Math.round(box * 0.3)
+    radius: Math.round(box * (Theme.breeze ? 0.19 : 0.3))
     color: !own ? "transparent" : tone === "solid" ? Theme.accent : tone === "accent" ? Theme.accentSoft : Theme.a(Theme.ink, Theme.dark ? 0.07 : 0.06)
     Behavior on color { ColorAnimation { duration: Theme.dur } }
     Ico {

@@ -16,6 +16,8 @@ Tile {
     property string json: "[]"
     property string lastJson: ""
     property int openCount: 0
+    // The two rows on the tile: open items first, done ones only fill what is left.
+    property var shown: []
 
     readonly property real inner: height - padding * 2
     // Header and two rows share the tile's inner height, so nothing runs past the bottom.
@@ -49,11 +51,13 @@ Tile {
     }
 
     function updateCount() {
-        var n = 0;
-        for (var i = 0; i < items.count; ++i)
-            if (!items.get(i).done)
-                ++n;
-        openCount = n;
+        var open = [], done = [];
+        for (var i = 0; i < items.count; ++i) {
+            var it = items.get(i);
+            (it.done ? done : open).push({ index: i, text: it.text, done: it.done });
+        }
+        openCount = open.length;
+        shown = open.concat(done).slice(0, 2);
     }
 
     // Rebuild the model from a json string. Does not emit.
@@ -129,18 +133,16 @@ Tile {
         }
 
         Repeater {
-            model: items
+            model: todos.shown
 
             delegate: RowLayout {
                 id: row
-                required property int index
-                required property string text
-                required property bool done
+                required property var modelData
+                readonly property bool done: modelData.done
 
                 Layout.fillWidth: true
                 Layout.preferredHeight: todos.rowH
                 Layout.maximumHeight: todos.rowH
-                visible: index < 2
                 opacity: done ? 0.5 : 1
                 spacing: todos.padding * 0.5
 
@@ -153,7 +155,7 @@ Tile {
                     border.color: Qt.alpha(Kirigami.Theme.textColor, 0.5)
 
                     TapHandler {
-                        onTapped: todos.toggle(row.index)
+                        onTapped: todos.toggle(row.modelData.index)
                     }
                 }
 
@@ -161,7 +163,7 @@ Tile {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     verticalAlignment: Text.AlignVCenter
-                    text: row.text
+                    text: row.modelData.text
                     font.pixelSize: Math.max(8, Math.round(todos.rowH * 0.78))
                     font.strikeout: row.done
                     elide: Text.ElideRight

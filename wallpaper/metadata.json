@@ -1,0 +1,14 @@
+{
+    "KPackageStructure": "Plasma/Wallpaper",
+    "KPlugin": {
+        "Authors": [{ "Name": "aryansoni57" }],
+        "Description": "Animated GPU wallpapers and a looping video and liquid flow: aurora, rain on glass, code rain, lava lamp, constellation, synthwave, sakura and topographic contours and singularity.",
+        "EnabledByDefault": true,
+        "Icon": "preferences-desktop-wallpaper",
+        "Id": "dev.aryan.dockyard.live",
+        "License": "GPL-2.0-or-later",
+        "Name": "Dockyard Live",
+        "Version": "0.1.0",
+        "Website": "https://github.com/aryansoni57/dockyard"
+    }
+}
