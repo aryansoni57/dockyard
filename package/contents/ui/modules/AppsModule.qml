@@ -253,8 +253,8 @@ Item {
             onHoveredChanged: apps.cardHovered(hovered)
         }
 
-        implicitWidth: layout.implicitWidth + Kirigami.Units.largeSpacing * 2
-        implicitHeight: layout.implicitHeight + Kirigami.Units.largeSpacing * 2
+        implicitWidth: layout.implicitWidth + Kirigami.Units.smallSpacing * 3
+        implicitHeight: layout.implicitHeight + Kirigami.Units.smallSpacing * 3
 
         ColumnLayout {
             id: layout
@@ -263,7 +263,6 @@ Item {
 
             QQC2.Label {
                 text: card.entry ? (card.entry.model.AppName || card.entry.model.display || "") : ""
-                font.bold: true
                 Layout.maximumWidth: Kirigami.Units.gridUnit * 14
                 elide: Text.ElideRight
             }

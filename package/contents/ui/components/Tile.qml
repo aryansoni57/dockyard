@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls as QQC2
 import org.kde.plasma.components as PlasmaComponents
 import org.kde.kirigami as Kirigami
+import org.kde.plasma.core as PlasmaCore
 import "motion.js" as Motion
 import "accent"
 
@@ -98,13 +99,13 @@ Rectangle {
 
     SlideOnMove {}
 
-    PlasmaComponents.ToolTip {
-        visible: hover.hovered && tile.hoverName !== "" && tile.opacity === 1
-        text: tile.hoverName
-        delay: Kirigami.Units.toolTipDelay
-        // Above the tile, so it never sits under the pointer and swallows the click.
-        x: Math.round((tile.width - width) / 2)
-        y: -implicitHeight - Kirigami.Units.smallSpacing
+    // Plasma's own tooltip dialog: placed outside the panel on the side away from the screen edge.
+    PlasmaCore.ToolTipArea {
+        anchors.fill: parent
+        enabled: tile.hoverName !== "" && tile.opacity === 1
+        mainItem: PlasmaComponents.Label {
+            text: tile.hoverName
+        }
     }
 
     HoverHandler {
