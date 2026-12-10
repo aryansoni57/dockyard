@@ -2,3 +2,5 @@
 .claude/.last-install
 dockyard.plasmoid
 mockups/kde-connect/
+__pycache__/
+*.pyc

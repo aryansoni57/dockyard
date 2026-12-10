@@ -22,7 +22,7 @@ QtObject {
     property var liveRects: ({})
     property string liveJson: ""
     function askWidgets() {
-        widgetSrc.connectSource("qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript 'var m={};var ds=desktops();for(var i=0;i<ds.length;i++){var a=[];var ws=ds[i].widgets();for(var j=0;j<ws.length;j++){var g=ws[j].geometry;a.push([g.x,g.y,g.width,g.height]);}m[ds[i].screen]=a;}print(JSON.stringify(m))' # " + Date.now());
+        widgetSrc.connectSource("qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript 'var m={};var ds=desktops();for(var i=0;i<ds.length;i++){var a=[];var ws=ds[i].widgets();for(var j=0;j<ws.length;j++){var g=ws[j].geometry;a.push([g.x,g.y,g.width,g.height]);}m[ds[i].screen]=a;}var ps=panels();for(var k=0;k<ps.length;k++){var p=ps[k];if(p.hiding!=\"none\")continue;var key=\"res\"+p.screen;var r=m[key]||[0,0,0,0];var t=p.height+(p.floating?16:0);var ix=[\"top\",\"bottom\",\"left\",\"right\"].indexOf(p.location);if(ix>=0)r[ix]+=t;m[key]=r;}print(JSON.stringify(m))' # " + Date.now());
     }
     property Plasma5Support.DataSource widgetSrc: Plasma5Support.DataSource {
         engine: "executable"
@@ -102,6 +102,50 @@ QtObject {
         return [];
     }
 
+    // Desktop icon cells on Plasma screen `screen`, from the folder view's saved grid ("positions").
+    // Icons always sit above the cutout, so each cell becomes a hole. The cell size follows Plasma's
+    // folder view: width = smallIcon * (2 * labelWidth + 4), stretched to fill the screen width evenly,
+    // and height = height left by panels / rows-per-column stored with the positions.
+    function iconRects(rc, screen, w, h, res) {
+        const parts = rc.split(/\n(?=\[)/);
+        let cid = "";
+        for (const sec of parts) {
+            const hd = sec.match(/^\[Containments\]\[(\d+)\]\n/);
+            if (!hd) continue;
+            const ls = sec.match(/^lastScreen=(-?\d+)$/m);
+            if (ls && parseInt(ls[1]) === screen && /^plugin=org\.kde\.plasma\.folder$/m.test(sec)) { cid = hd[1]; break; }
+        }
+        if (cid === "") return [];
+        const gen = parts.find(sec => sec.startsWith("[Containments][" + cid + "][General]\n"));
+        if (!gen) return [];
+        const pm = gen.match(/^positions=(.*)$/m);
+        if (!pm) return [];
+        let pos;
+        try { pos = JSON.parse(pm[1]); } catch (e) { return []; }
+        const lr = gen.match(/^lastResolution=(\S+)$/m);
+        const list = pos[w + "x" + h] || (lr ? pos[lr[1]] : null);
+        if (!list || list.length < 2) return [];
+        const rows = parseInt(list[1]);
+        if (!(rows > 0)) return [];
+        const lw = gen.match(/^labelWidth=(\d+)$/m);
+        const minW = 16 * ((lw ? parseInt(lw[1]) : 1) * 2 + 4);
+        // Space panels keep for themselves: [top, bottom, left, right].
+        const rv = res || [0, 0, 0, 0];
+        const vw = w - rv[2] - rv[3], vh = h - rv[0] - rv[1];
+        const cellW = vw / Math.max(1, Math.floor(vw / minW));
+        const cellH = vh / rows;
+        const rightAligned = /^alignment=1$/m.test(gen);
+        const pad = 4;
+        const out = [];
+        for (let i = 2; i + 2 < list.length; i += 3) {
+            const col = parseInt(list[i + 1]), row = parseInt(list[i + 2]);
+            if (isNaN(col) || isNaN(row)) continue;
+            const x = rightAligned ? w - rv[3] - (col + 1) * cellW : rv[2] + col * cellW;
+            out.push({ x: x - pad, y: rv[0] + row * cellH - pad, w: cellW + 2 * pad, h: cellH + 2 * pad });
+        }
+        return out;
+    }
+
     // The cutout to draw on this screen: the one cut from that screen's own wallpaper picture.
     // Hidden while Plasma is in edit mode so the widget handles and toolbars stay reachable.
     function cutoutFor(screen) {
@@ -111,7 +155,30 @@ QtObject {
         return e && e.subject ? "file://" + e.subject : "";
     }
 
+    // plasmashell's PID. When it changes (plasmashell restarted) every answer cached from the old
+    // process is dropped and asked again, so the cutouts come back without restarting this overlay.
+    property string shellPid: ""
+    property Plasma5Support.DataSource pidSrc: Plasma5Support.DataSource {
+        engine: "executable"
+        connectedSources: []
+        onNewData: (src, data) => {
+            disconnectSource(src);
+            const m = (data["stdout"] || "").match(/^PID=(\d+)/m);
+            if (!m) return;  // plasmashell not on the bus yet: keep what we have
+            if (root.shellPid !== "" && root.shellPid !== m[1]) {
+                root.plasmaScreen = ({});
+                root.liveRects = ({});
+                root.liveJson = "";
+                root.askScreens();
+                root.askWidgets();
+                settle.restart();
+            }
+            root.shellPid = m[1];
+        }
+    }
+
     function refresh() {
+        pidSrc.connectSource("busctl --user status org.kde.plasmashell # " + Date.now());
         askScreens();
         read(dataDir + "/index.json", txt => {
             let c = {};
@@ -161,6 +228,8 @@ QtObject {
                 : (root.rcText === "" ? [] : root.widgetRects(root.rcText, plasmaId, modelData.width, modelData.height))
             // Widgets with more than HIDE_SHARE of their area under the cutout are drawn above it: the cutout gets a hole there.
             property var holes: []
+            readonly property var iconHoles: plasmaId < 0 || root.rcText === "" ? []
+                : root.iconRects(root.rcText, plasmaId, modelData.width, modelData.height, root.liveRects["res" + plasmaId])
             readonly property real hideShare: 0.4
 
             // Measure how much of each widget the cutout covers, on a quarter-size copy.
@@ -215,7 +284,7 @@ QtObject {
                 visible: false
                 layer.enabled: true
                 Repeater {
-                    model: win.holes
+                    model: win.holes.concat(win.iconHoles)
                     Rectangle { required property var modelData; x: modelData.x; y: modelData.y; width: modelData.w; height: modelData.h; color: "black" }
                 }
             }
