@@ -1,9 +1,9 @@
 #!/usr/bin/env -S uv run --quiet --python 3.12
 # /// script
 # requires-python = ">=3.10,<3.13"
-# dependencies = ["rembg[cpu]>=2.0.60", "pillow", "numpy", "onnxruntime", "opencv-contrib-python-headless"]
+# dependencies = ["pillow", "numpy", "onnxruntime", "opencv-contrib-python-headless"]
 # ///
-"""Cut the foreground subject out of wallpapers with rembg.
+"""Cut the foreground subject out of wallpapers with RMBG-1.4 (int8 ONNX, ~44 MB).
 
 Writes one transparent PNG per wallpaper, so widgets can sit between the
 wallpaper and the subject cutout (wallpaper < widgets < cutout).
@@ -16,7 +16,7 @@ Usage:
                                       # (writes current.json, prints one JSON line)
 Options:
   -o DIR       output dir (default ~/.local/share/dockyard/subjects)
-  -m MODEL     rembg model (default birefnet-general; isnet-general-use is smaller and faster)
+  -m MODEL     model tag, stored in index.json (default rmbg-1.4-int8)
   -f           redo even if the cutout is up to date
   --set K=V    override a threshold for this run (repeatable), e.g. --set hardness_min=0.4
   --no-skyline do not try the landscape fallback (see below)
@@ -25,14 +25,14 @@ Options:
 Output: <stem>.<hash8>.png per wallpaper, masks/<stem>.<hash8>.png (raw alpha),
 and index.json (source -> verdict, reasons, stats).
 
-When rembg finds no subject (typical for landscapes), a skyline fallback cuts
+When the model finds no subject (typical for landscapes), a skyline fallback cuts
 the sky off instead: everything on the far side of the sky's brightness, down
 to the horizon, so mountains and ridges become the subject.
 
 A cutout is kept only if the mask looks like a real subject: a solid core
 (not a soft haze), one dominant blob, not touching most borders. Reasons for a
 rejection are stored in index.json. Tune with --debug and --set. Changing the
-check (CHECK_VERSION) re-judges saved masks without running rembg again.
+check (CHECK_VERSION) re-judges saved masks without running the model again.
 """
 import argparse
 import hashlib
@@ -289,6 +289,38 @@ def debug_preview(src_img, alpha, s, ok, reasons, dest):
     out.save(dest)
 
 
+# ------------------------------------------------------------ RMBG-1.4
+
+RMBG_URL = "https://huggingface.co/briaai/RMBG-1.4/resolve/main/onnx/model_quantized.onnx"
+RMBG_PATH = Path.home() / ".cache/dockyard/rmbg-1.4-int8.onnx"
+
+
+def rmbg_session():
+    import onnxruntime as ort
+    if not RMBG_PATH.exists():
+        import urllib.request
+        RMBG_PATH.parent.mkdir(parents=True, exist_ok=True)
+        tmp = RMBG_PATH.with_suffix(".part")
+        print(f"downloading RMBG-1.4 int8 (~44 MB) from {RMBG_URL}", file=sys.stderr)
+        urllib.request.urlretrieve(RMBG_URL, tmp)
+        if tmp.stat().st_size < 20_000_000:
+            tmp.unlink()
+            raise RuntimeError("RMBG download too small")
+        tmp.rename(RMBG_PATH)
+    return ort.InferenceSession(str(RMBG_PATH), providers=["CPUExecutionProvider"])
+
+
+def rmbg_alpha(sess, src):
+    """Soft foreground alpha ('L', full size) from RMBG-1.4."""
+    import numpy as np
+    from PIL import Image
+    x = np.asarray(src.resize((1024, 1024), Image.BILINEAR), dtype=np.float32) / 255.0
+    x = (x - 0.5).transpose(2, 0, 1)[None].astype("float32")
+    out = np.squeeze(sess.run(None, {sess.get_inputs()[0].name: x})[0])
+    out = (out - out.min()) / max(float(out.max() - out.min()), 1e-6)
+    return Image.fromarray((out * 255).astype("uint8")).resize(src.size, Image.BILINEAR)
+
+
 # ------------------------------------------------------------ skyline mode
 
 SKYSEG_URL = "https://huggingface.co/JianyuanWang/skyseg/resolve/main/skyseg.onnx"
@@ -449,7 +481,7 @@ def main():
     ap.add_argument("--current", action="store_true")
     ap.add_argument("--pick", metavar="FILE")
     ap.add_argument("-o", "--out", default=str(Path.home() / ".local/share/dockyard/subjects"))
-    ap.add_argument("-m", "--model", default="birefnet-general")
+    ap.add_argument("-m", "--model", default="rmbg-1.4-int8")
     ap.add_argument("-f", "--force", action="store_true")
     ap.add_argument("--set", action="append", default=[], metavar="K=V")
     ap.add_argument("--debug", action="store_true")
@@ -499,10 +531,9 @@ def main():
         if not a.force and mask_path.exists() and prev and prev.get("hash") == h and prev.get("model") == a.model:
             alpha = Image.open(mask_path).convert("L")  # re-judge a saved mask, no inference
         else:
-            from rembg import new_session, remove
             if session is None:
-                session = new_session(a.model)
-            alpha = remove(src, session=session).getchannel("A")
+                session = rmbg_session()
+            alpha = rmbg_alpha(session, src)
             alpha.save(mask_path)
 
         s = mask_stats(alpha)

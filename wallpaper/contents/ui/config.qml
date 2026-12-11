@@ -61,7 +61,7 @@ ColumnLayout {
     }
     readonly property var presets: ["#3ddc97", "#7cc4ff", "#ff3cac", "#ffb35c", "#ff5a36", "#c79bff", "#ffb7c5", "#e8c37a"]
 
-    // Subject cutout: pick a picture, then extract-subject.py (rembg) cuts the subject out
+    // Subject cutout: pick a picture, then extract-subject.py (RMBG-1.4) cuts the subject out
     // into ~/.local/share/dockyard/subjects. The Dockyard Subject widget draws that cutout over the widgets.
     property bool busy: false
     property string status: ""
