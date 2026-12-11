@@ -83,15 +83,16 @@ Ported from AvdanOS, in Dockyard blue:
 Right-click the dock and choose Remove first, then:
 
 ```bash
-./uninstall.sh --restore-look
+./uninstall.sh
 ```
 
-It removes the plasmoid, desktop widgets, wallpaper, KWin scripts, themes, settings app, window decoration and accent watcher. Options:
+A menu asks what to remove (up/down move, space toggles, enter continues). The first choice, Everything, selects every item. Nothing is removed until you confirm. Skip the menu with options:
 
+- `--all` removes everything, including the look restore, the sudo system files and the config.
 - `--restore-look` puts back the theme, colours, icons and cursor saved by `theme/install-global.sh`.
-- `--system` also removes the login wallpaper, Plymouth splash and system-wide decoration (uses sudo). The greeter is left alone.
-- `--purge` also deletes Dockyard config and state.
-- `--no-restart` skips the plasmashell restart.
+- `--system` removes the login wallpaper, Plymouth splash and system-wide decoration (uses sudo). The greeter is left alone.
+- `--purge` deletes Dockyard config and state.
+- `--yes` skips the confirmation. `--no-restart` skips the plasmashell restart.
 
 ## Run
 
