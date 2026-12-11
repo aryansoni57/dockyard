@@ -21,6 +21,10 @@ Item {
     // 0..1 track position, or -1 to hide the line.
     property real progress: -1
 
+    MprisControl {
+        id: control
+    }
+
     readonly property real inner: height - padding * 2
     readonly property bool hasPlayer: !!player
 
@@ -99,8 +103,8 @@ Item {
             anchors.bottom: parent.bottom
             iconName: media.playIcon
             filled: true
-            enabled: media.player?.canControl ?? false
-            onClicked: media.player.PlayPause()
+            enabled: control.controllable(media.player)
+            onClicked: control.send(media.player, "PlayPause")
         }
     }
 
@@ -126,8 +130,8 @@ Item {
             Layout.preferredHeight: media.inner * 0.9
             iconName: media.playIcon
             filled: true
-            enabled: media.player?.canControl ?? false
-            onClicked: media.player.PlayPause()
+            enabled: control.controllable(media.player)
+            onClicked: control.send(media.player, "PlayPause")
         }
     }
 
@@ -161,23 +165,23 @@ Item {
             Layout.preferredWidth: media.inner * 0.7
             Layout.preferredHeight: media.inner * 0.7
             iconName: "media-skip-backward"
-            enabled: media.player?.canGoPrevious ?? false
-            onClicked: media.player.Previous()
+            enabled: control.controllable(media.player)
+            onClicked: control.send(media.player, "Previous")
         }
         RoundButton {
             Layout.preferredWidth: media.inner * 0.9
             Layout.preferredHeight: media.inner * 0.9
             iconName: media.playIcon
             filled: true
-            enabled: media.player?.canControl ?? false
-            onClicked: media.player.PlayPause()
+            enabled: control.controllable(media.player)
+            onClicked: control.send(media.player, "PlayPause")
         }
         RoundButton {
             Layout.preferredWidth: media.inner * 0.7
             Layout.preferredHeight: media.inner * 0.7
             iconName: "media-skip-forward"
-            enabled: media.player?.canGoNext ?? false
-            onClicked: media.player.Next()
+            enabled: control.controllable(media.player)
+            onClicked: control.send(media.player, "Next")
         }
     }
 

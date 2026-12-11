@@ -54,6 +54,9 @@ Tile {
     }
     onPlayingChanged: if (tracking) pollPosition()
 
+    MprisControl {
+        id: control
+    }
     ShellRunner {
         id: posRunner
         onFinished: (cmd, out) => {
@@ -172,8 +175,8 @@ Tile {
             Layout.preferredHeight: media.inner * 0.8
             icon.name: "media-skip-backward"
             display: QQC2.AbstractButton.IconOnly
-            enabled: media.player?.canGoPrevious ?? false
-            onClicked: media.player.Previous()
+            enabled: control.controllable(media.player)
+            onClicked: control.send(media.player, "Previous")
         }
 
         QQC2.AbstractButton {
@@ -182,7 +185,7 @@ Tile {
             Layout.preferredHeight: media.inner * 0.8
             enabled: media.player ? media.player.canControl : media.launchable
             scale: pressed ? 0.94 : 1
-            onClicked: media.player ? media.player.PlayPause() : media.launchRequested()
+            onClicked: media.player ? control.send(media.player, "PlayPause") : media.launchRequested()
 
             Behavior on scale {
                 NumberAnimation { duration: 80 }
@@ -214,8 +217,8 @@ Tile {
             Layout.preferredHeight: media.inner * 0.8
             icon.name: "media-skip-forward"
             display: QQC2.AbstractButton.IconOnly
-            enabled: media.player?.canGoNext ?? false
-            onClicked: media.player.Next()
+            enabled: control.controllable(media.player)
+            onClicked: control.send(media.player, "Next")
         }
     }
 
@@ -249,20 +252,20 @@ Tile {
     TapHandler {
         enabled: media.menuEnabled
         acceptedButtons: Qt.MiddleButton
-        onTapped: if (media.player && media.player.canControl) media.player.PlayPause()
+        onTapped: if (control.controllable(media.player)) control.send(media.player, "PlayPause")
     }
     WheelHandler {
         property double last: 0
         enabled: media.menuEnabled
         onWheel: event => {
             const now = Date.now();
-            if (!media.player || now - last < 400)
+            if (!control.controllable(media.player) || now - last < 400)
                 return;
             last = now;
-            if (event.angleDelta.y > 0 && media.player.canGoNext)
-                media.player.Next();
-            else if (event.angleDelta.y < 0 && media.player.canGoPrevious)
-                media.player.Previous();
+            if (event.angleDelta.y > 0)
+                control.send(media.player, "Next");
+            else if (event.angleDelta.y < 0)
+                control.send(media.player, "Previous");
         }
     }
 

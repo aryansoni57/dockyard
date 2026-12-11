@@ -797,7 +797,7 @@ Item {
                                 onLaunched: {
                                     if (!panel.canLaunch() || !panel.pausedPlayer)
                                         return;
-                                    panel.pausedPlayer.PlayPause();
+                                    panel.applet.mediaCommand(panel.pausedPlayer, "PlayPause");
                                     panel.closeRequested();
                                 }
                             }

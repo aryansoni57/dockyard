@@ -749,18 +749,24 @@ PlasmaCore.Dialog {
             radius: height / 2
             color: Qt.alpha(Kirigami.Theme.textColor, 0.12)
 
-            Rectangle {
-                width: Math.max(parent.height, slider.visualPosition * parent.width)
+            // Clipped at the knob's centre, so the fill's rounded end never shows past the knob.
+            Item {
+                width: slider.handle.x - slider.leftPadding + slider.handle.width / 2
                 height: parent.height
-                radius: height / 2
-                color: fly.accent
-                opacity: slider.dimmed ? 0.4 : 1
+                clip: true
+                Rectangle {
+                    width: parent.width + parent.height
+                    height: parent.height
+                    radius: height / 2
+                    color: fly.accent
+                    opacity: slider.dimmed ? 0.4 : 1
+                }
             }
         }
         handle: Rectangle {
             x: slider.leftPadding + slider.visualPosition * (slider.availableWidth - width)
             y: slider.topPadding + slider.availableHeight / 2 - height / 2
-            width: slider.availableHeight * 0.84
+            width: slider.availableHeight + 2
             height: width
             radius: width / 2
             color: "white"

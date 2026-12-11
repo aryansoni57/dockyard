@@ -312,19 +312,19 @@ Item {
         PlasmaExtras.MenuItem {
             text: panel.applet.mediaPlaying ? i18n("Pause") : i18n("Play")
             icon: panel.applet.mediaPlaying ? "media-playback-pause" : "media-playback-start"
-            onClicked: panel.applet.mediaPlayer && panel.applet.mediaPlayer.PlayPause()
+            onClicked: panel.applet.mediaCommand(panel.applet.mediaPlayer, "PlayPause")
         }
         PlasmaExtras.MenuItem {
             text: i18n("Next track")
             icon: "media-skip-forward"
-            enabled: panel.applet.mediaPlayer ? panel.applet.mediaPlayer.canGoNext : false
-            onClicked: panel.applet.mediaPlayer.Next()
+            enabled: panel.applet.mediaPlayer ? panel.applet.mediaPlayer.canControl : false
+            onClicked: panel.applet.mediaCommand(panel.applet.mediaPlayer, "Next")
         }
         PlasmaExtras.MenuItem {
             text: i18n("Previous track")
             icon: "media-skip-backward"
-            enabled: panel.applet.mediaPlayer ? panel.applet.mediaPlayer.canGoPrevious : false
-            onClicked: panel.applet.mediaPlayer.Previous()
+            enabled: panel.applet.mediaPlayer ? panel.applet.mediaPlayer.canControl : false
+            onClicked: panel.applet.mediaCommand(panel.applet.mediaPlayer, "Previous")
         }
         PlasmaExtras.MenuItem { separator: true }
         PlasmaExtras.MenuItem {
@@ -1439,7 +1439,7 @@ Item {
                                     Behavior on scale {
                                         NumberAnimation { duration: Motion.ms(Motion.elasticMs, Kirigami.Units.longDuration); easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.elastic }
                                     }
-                                    onClicked: pickCol.player.PlayPause()
+                                    onClicked: panel.applet.mediaCommand(pickCol.player, "PlayPause")
                                     PlasmaComponents.ToolTip.text: panel.applet.mediaPlaying ? i18n("Pause") : i18n("Play")
                                     PlasmaComponents.ToolTip.visible: hovered
                                     background: Rectangle {
@@ -1462,9 +1462,9 @@ Item {
                                     implicitWidth: panel.px(32)
                                     implicitHeight: panel.px(32)
                                     hoverEnabled: true
-                                    enabled: pickCol.player ? pickCol.player.canGoNext : false
+                                    enabled: pickCol.player ? pickCol.player.canControl : false
                                     opacity: enabled ? 1 : 0.4
-                                    onClicked: pickCol.player.Next()
+                                    onClicked: panel.applet.mediaCommand(pickCol.player, "Next")
                                     PlasmaComponents.ToolTip.text: i18n("Next track")
                                     PlasmaComponents.ToolTip.visible: hovered
                                     background: Rectangle {

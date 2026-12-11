@@ -54,11 +54,44 @@ Item {
     // (libnotificationmanager Job::summary on a stale row) after bursts of short jobs.
     property var jobsSnapshot: []
 
+    // Never call jobsModel.data(idx, JobDetailsRole) from JS. That role holds the Job itself, a
+    // QObject with no parent, and QML takes ownership of any QObject an invokable returns (inside
+    // a QVariant too). The garbage collector then deletes the Job while JobsModel still lists it,
+    // and the next read of that row segfaults plasmashell: Job::expired() when the next job is
+    // inserted, QObjectWrapper::create() in a refresh, Job::desktopEntry() on exit.
+    // Delegate roles are not adopted, so each row's Job is reached through this Instantiator,
+    // and only inside the synchronous refresh, copied to plain values.
+    Instantiator {
+        id: jobRefs
+        model: jobsModel
+        delegate: QtObject {
+            required property var notificationId
+            required property var jobDetails
+        }
+    }
+    function detailsOf(idx) {
+        const o = jobRefs.objectAt(idx.row);
+        if (!o || o.notificationId !== jobsModel.data(idx, NotificationManager.Notifications.IdRole))
+            return null;
+        const d = o.jobDetails;
+        if (!d)
+            return null;
+        const u = v => v ? v.toString() : "";
+        return {
+            destUrl: u(d.destUrl), effectiveDestUrl: u(d.effectiveDestUrl), descriptionUrl: u(d.descriptionUrl),
+            error: d.error || 0, errorText: String(d.errorText || ""),
+            speed: d.speed, processedBytes: d.processedBytes, totalBytes: d.totalBytes,
+            processedFiles: d.processedFiles, totalFiles: d.totalFiles,
+            processedItems: d.processedItems, totalItems: d.totalItems,
+            descriptionLabel1: d.descriptionLabel1, descriptionValue1: d.descriptionValue1,
+            descriptionLabel2: d.descriptionLabel2, descriptionValue2: d.descriptionValue2
+        };
+    }
+
     // Destination folder a job reports, as a URL string, or "".
     function destOf(idx) {
-        const det = jobsModel.data(idx, NotificationManager.Notifications.JobDetailsRole);
-        const u = det ? (det.effectiveDestUrl || det.destUrl) : "";
-        return u ? u.toString() : "";
+        const det = detailsOf(idx);
+        return det ? (det.effectiveDestUrl || det.destUrl) : "";
     }
 
     // True while the pill's right-click menu is open, so the sweep cannot remove its job.
@@ -81,8 +114,8 @@ Item {
         if (pick < 0)
             return null;
         const idx = jobsModel.index(pick, 0);
-        const det = jobsModel.data(idx, N.JobDetailsRole);
-        const stringOf = u => u ? u.toString() : "";
+        const det = detailsOf(idx);
+        const stringOf = u => u ? String(u) : "";
         const dest = det ? stringOf(det.destUrl) : "";
         const urls = jobsModel.data(idx, N.UrlsRole) || [];
         const files = det ? det.totalFiles : 0;
@@ -142,7 +175,7 @@ Item {
 
     function snapshotOf(idx) {
         const N = NotificationManager.Notifications;
-        const d = jobsModel.data(idx, N.JobDetailsRole);
+        const d = detailsOf(idx);
         const num = v => Number(v) || 0;
         const str = v => v === undefined || v === null ? "" : String(v);
         const dest = d ? (d.effectiveDestUrl || d.destUrl) : "";
@@ -156,7 +189,7 @@ Item {
             percentage: num(jobsModel.data(idx, N.PercentageRole)),
             killable: !!jobsModel.data(idx, N.KillableRole),
             suspendable: !!jobsModel.data(idx, N.SuspendableRole),
-            dest: dest ? dest.toString() : "",
+            dest: dest || "",
             speed: d ? num(d.speed) : 0,
             processedBytes: d ? num(d.processedBytes) : 0,
             totalBytes: d ? num(d.totalBytes) : 0,
@@ -179,6 +212,13 @@ Item {
     Timer {
         id: refreshTimer
         interval: 300
+        onTriggered: service.refreshJobs()
+    }
+    // Sizes, speed and time left change without the model signalling, so poll while a job runs.
+    Timer {
+        interval: 1000
+        repeat: true
+        running: service.activeJobCount > 0
         onTriggered: service.refreshJobs()
     }
     function refreshJobs() {
@@ -231,11 +271,15 @@ Item {
     }
     function sweepFinishedJobs() {
         const N = NotificationManager.Notifications;
-        for (let i = jobsModel.count - 1; i >= 0; --i) {
+        // Ids first, then close each by a fresh row: a close changes the rows under a loop.
+        const ids = [];
+        for (let i = 0; i < jobsModel.count; ++i) {
             const idx = jobsModel.index(i, 0);
             if (jobsModel.data(idx, N.JobStateRole) === N.JobStateStopped)
-                jobsModel.close(idx);
+                ids.push(jobsModel.data(idx, N.IdRole));
         }
+        for (const id of ids)
+            service.jobAction(id, "close");
     }
     Timer {
         id: sweepJobs
@@ -335,7 +379,9 @@ Item {
     // Jobs only, as Plasma's own notification applet reads them.
     NotificationManager.Notifications {
         id: jobsModel
-        showExpired: false
+        // Jobs only expire when expire() is called, which nothing here does; sweepFinishedJobs()
+        // closes finished ones. (The Job::expired() crash came from detailsOf, see above.)
+        showExpired: true
         showDismissed: true
         showJobs: true
         showNotifications: false

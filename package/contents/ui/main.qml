@@ -125,8 +125,15 @@ PlasmoidItem {
     }
     function pauseAllMedia() {
         for (const p of mprisPlayers)
-            if (p.playbackStatus === Mpris.PlaybackStatus.Playing && typeof p.Pause === "function")
-                p.Pause();
+            if (p.playbackStatus === Mpris.PlaybackStatus.Playing)
+                mprisControl.send(p, "Pause");
+    }
+    // Media commands go through here (see MprisControl for why not the player's own methods).
+    function mediaCommand(p, method) {
+        mprisControl.send(p, method);
+    }
+    MprisControl {
+        id: mprisControl
     }
     readonly property var mediaPlayer: pickPlayer()
     readonly property bool mediaPlaying: mediaPlayer !== null
@@ -971,7 +978,7 @@ PlasmoidItem {
     // Tile popups: the dock owns the popup window and sets dockItem.
     property Item dockItem: null
     property Item startTile: null
-    readonly property var tilePopupModes: ["launcher", "dashboard", "clock", "calendar", "worldclocks", "progress", "media", "notes", "todos", "gallery", "notifications", "jobs", "weather", "stats", "clipboard"]
+    readonly property var tilePopupModes: ["launcher", "dashboard", "clock", "calendar", "worldclocks", "progress", "media", "notes", "todos", "gallery", "notifications", "jobs", "weather", "stats", "clipboard", "audio"]
 
     function togglePopup(mode, tile) {
         const tileOpen = dockItem !== null && dockItem.popup !== null && dockItem.popup.visible;
@@ -1539,8 +1546,8 @@ PlasmoidItem {
                     Layout.fillHeight: true
                     visible: root.cfg.showVolume
                     active: root.cfg.showVolume
-                    // Taps off the slider open the audio settings; the slider keeps its own taps.
-                    onClicked: root.openSettings("kcm_pulseaudio")
+                    // Taps off the slider open the audio popup; the slider keeps its own taps.
+                    onClicked: src => root.togglePopup("audio", src)
                 }
                 Modules.ClipboardModule {
                     objectName: "clipboard"
@@ -1934,10 +1941,11 @@ PlasmoidItem {
                     readonly property bool weatherView: root.popupMode === "weather"
                     readonly property bool statsView: root.popupMode === "stats"
                     readonly property bool clipboardView: root.popupMode === "clipboard"
+                    readonly property bool audioView: root.popupMode === "audio"
                     readonly property bool calendarView: root.popupMode === "calendar" || root.popupMode === "clock"
                     implicitWidth: dashboard ? Kirigami.Units.gridUnit * 1040 / 18
                         : launcher ? root.launcherWidth
-                        : Kirigami.Units.gridUnit * (calendarView ? 34 : gallery ? 30 : notes ? 30 : notifs ? 22 : jobs ? 20 : weatherView ? 21 : statsView ? 18 : clipboardView ? 20 : todos ? 20 : 17)
+                        : Kirigami.Units.gridUnit * (calendarView ? 34 : gallery ? 30 : notes ? 30 : notifs ? 22 : jobs ? 20 : weatherView ? 21 : statsView ? 18 : clipboardView ? 20 : audioView ? 20 : todos ? 20 : 17)
                     implicitHeight: launcher ? Kirigami.Units.gridUnit * 24
                         : gallery ? Kirigami.Units.gridUnit * 26
                         : notes ? Kirigami.Units.gridUnit * 18
@@ -1984,6 +1992,7 @@ PlasmoidItem {
                             : parent.weatherView ? weatherComp
                             : parent.statsView ? statsComp
                             : parent.clipboardView ? clipboardComp
+                            : parent.audioView ? audioComp
                             : parent.calendarView ? calendarComp : infoComp
                     }
                 }
@@ -2057,6 +2066,12 @@ PlasmoidItem {
     Component {
         id: clipboardComp
         Popups.ClipboardPanel {
+            applet: root
+        }
+    }
+    Component {
+        id: audioComp
+        Popups.AudioPanel {
             applet: root
         }
     }
