@@ -10,6 +10,7 @@
 
 - [Features](#features)
 - [Install](#install)
+- [Uninstall](#uninstall)
 - [Run](#run)
 - [Layout](#layout)
 - [Notes](#notes)
@@ -76,6 +77,21 @@ Ported from AvdanOS, in Dockyard blue:
 - Lock screen: `theme/look-and-feel/*/contents/lockscreen`. `theme/install-global.sh` installs it with the look-and-feel.
 - Login wallpaper (liquid shader) and Plymouth boot splash: `sudo login/install.sh`, then pick the Dockyard wallpaper in System Settings > Login Screen.
 - Greeter (optional, needs a build from the plasma-login-manager source): `login/greeter/build.sh`, then `login/greeter/install-greeter.sh` prints the root commands.
+
+## Uninstall
+
+Right-click the dock and choose Remove first, then:
+
+```bash
+./uninstall.sh --restore-look
+```
+
+It removes the plasmoid, desktop widgets, wallpaper, KWin scripts, themes, settings app, window decoration and accent watcher. Options:
+
+- `--restore-look` puts back the theme, colours, icons and cursor saved by `theme/install-global.sh`.
+- `--system` also removes the login wallpaper, Plymouth splash and system-wide decoration (uses sudo). The greeter is left alone.
+- `--purge` also deletes Dockyard config and state.
+- `--no-restart` skips the plasmashell restart.
 
 ## Run
 
