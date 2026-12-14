@@ -59,6 +59,7 @@ Notable changes to Dockyard. Newest first.
 
 ### Fixed
 
+- A category that holds sub-menus now lists every app it contains: the category models are flattened, so Wine shows AnyDesk (Wine > Programs > AnyDesk) instead of one dead row per sub-menu that closed the launcher.
 - Right-clicking a pinned app, setup card or recent file's Open button on the dashboard no longer also runs its left-click action.
 - Pressing Esc on the dashboard no longer switches to the launcher as if it were typed text.
 

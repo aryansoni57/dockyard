@@ -193,6 +193,20 @@ Item {
         showRecentFolders: false
         appletInterface: panel.applet
         Component.onCompleted: refresh()
+
+        // A category can hold sub-menus of its own (Wine > Programs > AnyDesk). A
+        // non-flat child model shows each sub-menu as one row, which the grid turns
+        // into a tile that launches nothing and closes the launcher. A flat child
+        // model inlines the sub-menus, so the grid lists every app in the category.
+        function flattenCategories() {
+            for (let i = 0; i < count; i++) {
+                const m = modelForRow(i);
+                if (m && m.flat !== true)
+                    m.flat = true;
+            }
+        }
+        onRefreshed: Qt.callLater(flattenCategories)
+        onCountChanged: Qt.callLater(flattenCategories)
     }
     Kicker.SimpleFavoritesModel {
         id: favs
