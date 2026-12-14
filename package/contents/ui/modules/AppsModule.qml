@@ -529,7 +529,9 @@ Item {
         PlasmaExtras.MenuItem { id: actionsEnd; separator: true }
 
         PlasmaExtras.MenuItem {
-            readonly property bool pinned: appMenu.status !== PlasmaExtras.Menu.Closed && apps.menuApp !== null
+            // No appMenu.status here: the menu is already closed by the time the click runs,
+            // which made `pinned` false and turned an unpin into a no-op pin.
+            readonly property bool pinned: apps.menuApp !== null
                 && apps.launcherIdFor(apps.menuApp.model.LauncherUrlWithoutIcon) !== ""
             text: pinned ? i18n("Unpin from dock") : i18n("Pin to dock")
             icon: pinned ? "window-unpin" : "pin"

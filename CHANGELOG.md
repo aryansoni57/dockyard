@@ -59,6 +59,7 @@ Notable changes to Dockyard. Newest first.
 
 ### Fixed
 
+- Unpin from the dock's app menu works again. The item decided whether it was an unpin by also checking that the menu was open, but the menu is already closed when the click runs, so the click took the pin branch and nothing happened.
 - Right-clicking a pinned app, setup card or recent file's Open button on the dashboard no longer also runs its left-click action.
 - Pressing Esc on the dashboard no longer switches to the launcher as if it were typed text.
 
