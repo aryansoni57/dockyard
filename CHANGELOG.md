@@ -59,6 +59,7 @@ Notable changes to Dockyard. Newest first.
 
 ### Fixed
 
+- Widgets… from the dock's context menu opens while “Show Desktop” is active. The gallery window is mapped without focus then (a panel cannot take focus while the desktop is shown), so `hideOnWindowDeactivate` closed it before it was seen; hiding now starts only after the popup has had focus, and the menu opens it once the menu has closed.
 - Right-clicking a pinned app, setup card or recent file's Open button on the dashboard no longer also runs its left-click action.
 - Pressing Esc on the dashboard no longer switches to the launcher as if it were typed text.
 

@@ -786,7 +786,11 @@ PlasmoidItem {
         PlasmaCore.Action {
             text: i18n("Widgets…")
             icon.name: "view-app-grid"
-            onTriggered: root.togglePopup("gallery", root.dockItem)
+            // The context menu still holds the popup grab when an action runs, so the
+            // gallery would map without focus and hideOnWindowDeactivate would close it
+            // at once (visible with "Show Desktop", where the panel is not active either).
+            // Open it after the menu has closed.
+            onTriggered: Qt.callLater(() => root.togglePopup("gallery", root.dockItem))
         },
         PlasmaCore.Action {
             text: i18n("Task Manager")
@@ -1884,6 +1888,10 @@ PlasmoidItem {
             lastTile = tile;
             if (popup.visible && typeof popup.queuePositionUpdate === "function")
                 popup.queuePositionUpdate();
+            // Hide-on-deactivate only makes sense once the popup has actually had focus.
+            // With "Show Desktop" active the panel cannot take focus, so the popup maps
+            // without activation and would be closed at once; keep it open instead.
+            popup.hideOnWindowDeactivate = false;
             popup.visible = true;
             popup.requestActivate();
             return true;
@@ -1918,7 +1926,9 @@ PlasmoidItem {
                     : PlasmaCore.AppletPopup.AtScreenEdges | PlasmaCore.AppletPopup.AtPanelEdges
                 backgroundHints: (Plasmoid.containmentDisplayHints & PlasmaCore.Types.ContainmentPrefersOpaqueBackground) ? PlasmaCore.AppletPopup.SolidBackground : PlasmaCore.AppletPopup.StandardBackground
 
-                hideOnWindowDeactivate: true
+                hideOnWindowDeactivate: false
+                // Normal popup behaviour from the moment it can take focus.
+                onActiveChanged: if (active) hideOnWindowDeactivate = true
                 visible: false
                 // The window does not follow mainItem's size on its own (it stays 500x500).
                 width: mainItem.implicitWidth + leftPadding + rightPadding
