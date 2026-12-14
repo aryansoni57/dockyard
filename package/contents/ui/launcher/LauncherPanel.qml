@@ -102,7 +102,9 @@ Item {
     }
     function cellWidth(rowWidth) {
         const n = gridColumns(rowWidth);
-        return Math.floor((rowWidth - cellSpacing * (n - 1)) / n);
+        // Never negative: called before the row has been laid out (width 0), a negative
+        // width makes the flow relayout itself in a loop.
+        return Math.max(1, Math.floor((rowWidth - cellSpacing * (n - 1)) / n));
     }
     // Shared radii and font sizes, from the launcher mockup.
     readonly property int railRadius: Math.round(Kirigami.Units.gridUnit * 0.55)
@@ -701,13 +703,18 @@ Item {
                 }
 
                 QQC2.ScrollView {
+                    id: rightScroll
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    contentWidth: availableWidth
+                    // As wide as the scroll view, not as wide as the flickable inside it: the
+                    // flickable is narrowed by its vertical scrollbar, so a grid bound to it
+                    // reflows whenever the bar appears or disappears.
+                    contentWidth: width
+                    QQC2.ScrollBar.horizontal.policy: QQC2.ScrollBar.AlwaysOff
                     clip: true
 
                     ColumnLayout {
-                        width: parent.width
+                        width: rightScroll.width
                         spacing: 2
 
                         // Calculator, unit converter and shell results from KRunner.
@@ -831,6 +838,10 @@ Item {
                                 required property int index
                                 readonly property var apps: model.display !== "" ? cats.modelForRow(index) : null
                                 readonly property bool wanted: panel.searching || panel.view === "all" || panel.view === index
+                                // Taken from the scroll view, not from the flow: the flow is 0 px
+                                // wide until its first layout pass, so buttons created before it
+                                // were given a negative width and the flow looped forever.
+                                readonly property real gridWidth: Math.max(1, rightScroll.width - Kirigami.Units.largeSpacing * 3.5)
 
                                 visible: wanted && apps !== null && visibleCount > 0
                                 Layout.fillWidth: true
@@ -871,7 +882,7 @@ Item {
                                             visible: hit
                                             onHitChanged: section.recount()
                                             listMode: !panel.cfg.launcherGridView
-                                            width: listMode ? flow.width : panel.cellWidth(flow.width)
+                                            width: listMode ? section.gridWidth : panel.cellWidth(section.gridWidth)
                                             height: visible ? implicitHeight : 0
                                             iconSource: model.decoration
                                             label: model.display

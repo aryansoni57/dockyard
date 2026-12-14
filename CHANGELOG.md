@@ -59,6 +59,7 @@ Notable changes to Dockyard. Newest first.
 
 ### Fixed
 
+- The app launcher no longer freezes the desktop when a category is opened: apps created before their grid row had been laid out were given a negative cell width, so the row relaid itself out forever.
 - Right-clicking a pinned app, setup card or recent file's Open button on the dashboard no longer also runs its left-click action.
 - Pressing Esc on the dashboard no longer switches to the launcher as if it were typed text.
 
