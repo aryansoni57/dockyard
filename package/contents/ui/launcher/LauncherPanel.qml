@@ -201,7 +201,7 @@ Item {
         function flattenCategories() {
             for (let i = 0; i < count; i++) {
                 const m = modelForRow(i);
-                if (m && m.flat !== true)
+                if (m && "flat" in m && m.flat !== true)
                     m.flat = true;
             }
         }
