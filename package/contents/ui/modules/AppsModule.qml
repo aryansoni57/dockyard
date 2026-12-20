@@ -18,6 +18,8 @@ Item {
     id: apps
 
     property var tasks: null
+    // The Task Manager owns the launcher list then; a pin or unpin made here would not stick.
+    property bool launchersLocked: false
     // Icons near the pointer grow, largest under it.
     property bool magnify: false
     // Hovering a window preview fades every other window out (KWin's highlight effect).
@@ -529,6 +531,7 @@ Item {
         PlasmaExtras.MenuItem { id: actionsEnd; separator: true }
 
         PlasmaExtras.MenuItem {
+            visible: !apps.launchersLocked
             // No appMenu.status here: the menu is already closed by the time the click runs,
             // which made `pinned` false and turned an unpin into a no-op pin.
             readonly property bool pinned: apps.menuApp !== null
