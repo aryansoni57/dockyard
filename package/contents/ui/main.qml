@@ -1891,7 +1891,9 @@ PlasmoidItem {
             // Hide-on-deactivate only makes sense once the popup has actually had focus.
             // With "Show Desktop" active the panel cannot take focus, so the popup maps
             // without activation and would be closed at once; keep it open instead.
-            popup.hideOnWindowDeactivate = false;
+            // A popup that is already active keeps it: switching tiles fires no
+            // onActiveChanged, so a false here would never be switched back on.
+            popup.hideOnWindowDeactivate = popup.visible && popup.active;
             popup.visible = true;
             popup.requestActivate();
             return true;
