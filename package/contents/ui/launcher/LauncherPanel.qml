@@ -706,15 +706,15 @@ Item {
                     id: rightScroll
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    // As wide as the scroll view, not as wide as the flickable inside it: the
-                    // flickable is narrowed by its vertical scrollbar, so a grid bound to it
-                    // reflows whenever the bar appears or disappears.
-                    contentWidth: width
+                    // The content fits the flickable, so it never scrolls sideways. The grid
+                    // below is sized from the scroll view minus the scrollbar (see gridWidth),
+                    // so it does not reflow when the bar appears or disappears.
+                    contentWidth: availableWidth
                     QQC2.ScrollBar.horizontal.policy: QQC2.ScrollBar.AlwaysOff
                     clip: true
 
                     ColumnLayout {
-                        width: rightScroll.width
+                        width: rightScroll.availableWidth
                         spacing: 2
 
                         // Calculator, unit converter and shell results from KRunner.
@@ -841,7 +841,7 @@ Item {
                                 // Taken from the scroll view, not from the flow: the flow is 0 px
                                 // wide until its first layout pass, so buttons created before it
                                 // were given a negative width and the flow looped forever.
-                                readonly property real gridWidth: Math.max(1, rightScroll.width - Kirigami.Units.largeSpacing * 3.5)
+                                readonly property real gridWidth: Math.max(1, rightScroll.width - rightScroll.QQC2.ScrollBar.vertical.width - Kirigami.Units.largeSpacing * 3.5)
 
                                 visible: wanted && apps !== null && visibleCount > 0
                                 Layout.fillWidth: true
