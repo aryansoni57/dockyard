@@ -102,7 +102,9 @@ Item {
     }
     function cellWidth(rowWidth) {
         const n = gridColumns(rowWidth);
-        return Math.floor((rowWidth - cellSpacing * (n - 1)) / n);
+        // Never negative: called before the row has been laid out (width 0), a negative
+        // width makes the flow relayout itself in a loop.
+        return Math.max(1, Math.floor((rowWidth - cellSpacing * (n - 1)) / n));
     }
     // Shared radii and font sizes, from the launcher mockup.
     readonly property int railRadius: Math.round(Kirigami.Units.gridUnit * 0.55)
@@ -193,6 +195,20 @@ Item {
         showRecentFolders: false
         appletInterface: panel.applet
         Component.onCompleted: refresh()
+
+        // A category can hold sub-menus of its own (Wine > Programs > AnyDesk). A
+        // non-flat child model shows each sub-menu as one row, which the grid turns
+        // into a tile that launches nothing and closes the launcher. A flat child
+        // model inlines the sub-menus, so the grid lists every app in the category.
+        function flattenCategories() {
+            for (let i = 0; i < count; i++) {
+                const m = modelForRow(i);
+                if (m && "flat" in m && m.flat !== true)
+                    m.flat = true;
+            }
+        }
+        onRefreshed: Qt.callLater(flattenCategories)
+        onCountChanged: Qt.callLater(flattenCategories)
     }
     Kicker.SimpleFavoritesModel {
         id: favs
@@ -701,13 +717,18 @@ Item {
                 }
 
                 QQC2.ScrollView {
+                    id: rightScroll
                     Layout.fillWidth: true
                     Layout.fillHeight: true
+                    // The content fits the flickable, so it never scrolls sideways. The grid
+                    // below is sized from the scroll view minus the scrollbar (see gridWidth),
+                    // so it does not reflow when the bar appears or disappears.
                     contentWidth: availableWidth
+                    QQC2.ScrollBar.horizontal.policy: QQC2.ScrollBar.AlwaysOff
                     clip: true
 
                     ColumnLayout {
-                        width: parent.width
+                        width: rightScroll.availableWidth
                         spacing: 2
 
                         // Calculator, unit converter and shell results from KRunner.
@@ -831,6 +852,10 @@ Item {
                                 required property int index
                                 readonly property var apps: model.display !== "" ? cats.modelForRow(index) : null
                                 readonly property bool wanted: panel.searching || panel.view === "all" || panel.view === index
+                                // Taken from the scroll view, not from the flow: the flow is 0 px
+                                // wide until its first layout pass, so buttons created before it
+                                // were given a negative width and the flow looped forever.
+                                readonly property real gridWidth: Math.max(1, rightScroll.width - rightScroll.QQC2.ScrollBar.vertical.width - Kirigami.Units.largeSpacing * 3.5)
 
                                 visible: wanted && apps !== null && visibleCount > 0
                                 Layout.fillWidth: true
@@ -871,7 +896,7 @@ Item {
                                             visible: hit
                                             onHitChanged: section.recount()
                                             listMode: !panel.cfg.launcherGridView
-                                            width: listMode ? flow.width : panel.cellWidth(flow.width)
+                                            width: listMode ? section.gridWidth : panel.cellWidth(section.gridWidth)
                                             height: visible ? implicitHeight : 0
                                             iconSource: model.decoration
                                             label: model.display

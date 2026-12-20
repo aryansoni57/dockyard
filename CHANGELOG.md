@@ -60,6 +60,8 @@ Notable changes to Dockyard. Newest first.
 ### Fixed
 
 - Unpin from the dock's app menu works again. The item decided whether it was an unpin by also checking that the menu was open, but the menu is already closed when the click runs, so the click took the pin branch and nothing happened.
+- A category that holds sub-menus now lists every app it contains: the category models are flattened, so Wine shows AnyDesk (Wine > Programs > AnyDesk) instead of one dead row per sub-menu that closed the launcher.
+- The app launcher no longer freezes the desktop when a category is opened: apps created before their grid row had been laid out were given a negative cell width, so the row relaid itself out forever.
 - Right-clicking a pinned app, setup card or recent file's Open button on the dashboard no longer also runs its left-click action.
 - Pressing Esc on the dashboard no longer switches to the launcher as if it were typed text.
 
