@@ -1868,6 +1868,15 @@ PlasmoidItem {
         property double hiddenAt: 0
         property Item lastTile: null
 
+        // A popup that never gets focus (Show Desktop, a refused activation) would stay
+        // non-dismissable, so arm hide-on-deactivate shortly after it is shown anyway.
+        Timer {
+            id: armHide
+            interval: 300
+            onTriggered: if (dock.popup && dock.popup.visible)
+                dock.popup.hideOnWindowDeactivate = true
+        }
+
         function show(mode, tile) {
             if (lastTile === tile && Date.now() - hiddenAt < 250)
                 return true; // the tap that just dismissed it
@@ -1896,9 +1905,11 @@ PlasmoidItem {
             popup.hideOnWindowDeactivate = popup.visible && popup.active;
             popup.visible = true;
             popup.requestActivate();
+            armHide.restart();
             return true;
         }
         function hide() {
+            armHide.stop();
             if (popup)
                 popup.visible = false;
         }
