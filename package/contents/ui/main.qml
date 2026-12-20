@@ -1363,6 +1363,7 @@ PlasmoidItem {
                     onClicked: src => root.mediaClick(src)
                 }
                 Modules.AppsModule {
+                    launchersLocked: root.launchersFromTaskManager
                     objectName: "apps"
                     Layout.column: root.colOf("apps")
                     Layout.fillHeight: true
@@ -1377,8 +1378,17 @@ PlasmoidItem {
                     onPinChanged: (id, pinned) => {
                         if (root.launchersFromTaskManager || id === "")
                             return;
-                        const docked = tasksLoader.item.launcherList;
-                        Plasmoid.configuration.appLaunchers = docked.join(",");
+                        // Built from the setting, not from the model: its launcherList may
+                        // not have applied the change yet when this runs.
+                        const current = root.appLaunchers;
+                        let next = pinned
+                            ? (current.indexOf(id) >= 0 ? current : current.concat([id]))
+                            : current.filter(item => item !== id);
+                        // The config may hold another URL form of the same app, so nothing
+                        // matched: take the model's own list, which the unpin already changed.
+                        if (!pinned && next.length === current.length && tasksLoader.item)
+                            next = tasksLoader.item.launcherList;
+                        Plasmoid.configuration.appLaunchers = next.join(",");
                         const favs = root.cfg.launcherFavorites.split(",").map(s => s.trim()).filter(s => s !== "");
                         Plasmoid.configuration.launcherFavorites = pinned
                             ? (favs.indexOf(id) >= 0 ? favs : favs.concat([id])).join(",")
